@@ -1,5 +1,7 @@
 #pragma once
-#include "backend/Win32Runtime/Win32Runtime.h"
+
+#include <windows.h>
+
 #include "accessor/MemoryAccessor.h"
 #include "accessor/ProcessAccessor.h"
 #include "accessor/PageAccessor.h"
@@ -9,18 +11,18 @@
 
 namespace tracekit {
 
+template<class Runtime>
 class DebugSession {
 public:
-    using Runtime = Win32Runtime;
     using Context = SessionContext<Runtime>;
 
     explicit DebugSession(DWORD pid)
         : runtime_(),
-        mem_(runtime_),
-        process_(runtime_),
-        page_(runtime_),
-        pointerSystem_(ctx_),
-        hexSystem_(ctx_)
+          mem_(runtime_),
+          process_(runtime_),
+          page_(runtime_),
+          pointerSystem_(ctx_),
+          hexSystem_(ctx_)
     {
         runtime_.Initialize(pid);
 

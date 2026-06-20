@@ -3,6 +3,7 @@
 #include <iomanip>
 
 #include "session/DebugSession.h"
+#include "backend/Win32Runtime/Win32Runtime.h"
 #include "system/HexSystem.h"
 #include "component/HexComponent.h"
 
@@ -19,7 +20,7 @@ TEST(HexSystemTest, Read256Bytes)
  
     uintptr_t addr = gt_addr;
 
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
     auto& hex = session.Hex();
 
     // -----------------------------
@@ -65,7 +66,7 @@ TEST(HexSystemTest, Read256Bytes)
 TEST(HexSystemTest, ReadInvalidAddress)
 {
  
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& hex = session.Hex();
 

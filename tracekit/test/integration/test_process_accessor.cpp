@@ -3,6 +3,7 @@
 #include <iomanip>
 
 #include "session/DebugSession.h"
+#include "backend/Win32Runtime/Win32Runtime.h"
 #include "accessor/ProcessAccessor.h"
 
 using namespace tracekit;
@@ -15,7 +16,7 @@ using namespace tracekit;
 TEST(ProcessAccessorTest, QueryBasicInfo)
 {
     DWORD pid = 27964;   // 目标进程 PID
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& proc = session.Ctx().Process();
 
@@ -39,7 +40,7 @@ TEST(ProcessAccessorTest, QueryBasicInfo)
 TEST(ProcessAccessorTest, EnumModules)
 {
     DWORD pid = 27964;
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& proc = session.Ctx().Process();
 
@@ -63,7 +64,7 @@ TEST(ProcessAccessorTest, EnumModules)
 TEST(ProcessAccessorTest, EnumThreads)
 {
     DWORD pid = 27964;
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& proc = session.Ctx().Process();
 
@@ -86,7 +87,7 @@ TEST(ProcessAccessorTest, EnumThreads)
 TEST(ProcessAccessorTest, EnumModulesInvalidPID)
 {
     DWORD pid = 99999999; // 明显无效 PID
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& proc = session.Ctx().Process();
 
@@ -100,7 +101,7 @@ TEST(ProcessAccessorTest, EnumModulesInvalidPID)
 TEST(ProcessAccessorTest, EnumThreadsInvalidPID)
 {
     DWORD pid = 99999999;
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
 
     auto& proc = session.Ctx().Process();
 

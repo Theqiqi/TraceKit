@@ -2,13 +2,14 @@
 #include <iomanip>
 #include <cstdint>
 #include "session/DebugSession.h"
+#include "backend/Win32Runtime/Win32Runtime.h"
 #include "system/HexSystem.h"
 #include "component/HexComponent.h"
 
 using namespace tracekit;
 
 // 读取某地址的 4 字节（uint32_t）
-void ReadU32(DebugSession& session, uintptr_t address)
+void ReadU32(DebugSession<Win32Runtime>& session, uintptr_t address)
 {
     uint32_t value = 0;
 
@@ -30,7 +31,7 @@ void ReadU32(DebugSession& session, uintptr_t address)
 // -------------------------
 // 独立出来的 HexView 函数
 // -------------------------
-void DumpHex(DebugSession& session, uintptr_t address, size_t count)
+void DumpHex(DebugSession<Win32Runtime>& session, uintptr_t address, size_t count)
 {
     auto& hex = session.Hex();
 
@@ -65,7 +66,7 @@ void DumpHex(DebugSession& session, uintptr_t address, size_t count)
 int main() {
     DWORD pid = 27964;
 
-    DebugSession session(pid);
+    DebugSession<Win32Runtime> session(pid);
     // 调用读取 4 字节
     ReadU32(session, 0x00007FF72D900180);
     // 调用独立的 HexView 函数
