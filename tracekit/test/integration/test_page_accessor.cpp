@@ -2,8 +2,7 @@
 #include <iostream>
 #include <iomanip>
 
-#include "session/DebugSession.h"
-#include "backend/Win32Runtime/Win32Runtime.h"
+#include "session/SessionTypes.h"
 #include "accessor/PageAccessor.h"
 
 using namespace tracekit;
@@ -16,7 +15,7 @@ TEST(PageAccessorTest, QueryPageBasic)
     DWORD pid = 27964;   // 目标进程 PID
     uintptr_t addr = 0x00007FF72D900180;  // 要查询的地址
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& page = session.Ctx().Page();
 
@@ -40,7 +39,7 @@ TEST(PageAccessorTest, QueryPageBasic)
 TEST(PageAccessorTest, QueryPageMultipleAddresses)
 {
     DWORD pid = 27964;
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& page = session.Ctx().Page();
 
@@ -72,7 +71,7 @@ TEST(PageAccessorTest, QueryPageMultipleAddresses)
 TEST(PageAccessorTest, QueryPageInvalidAddress)
 {
     DWORD pid = 27964;
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& page = session.Ctx().Page();
 

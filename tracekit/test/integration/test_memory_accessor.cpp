@@ -2,8 +2,7 @@
 #include <iostream>
 #include <iomanip>
 
-#include "session/DebugSession.h"
-#include "backend/Win32Runtime/Win32Runtime.h"
+#include "session/SessionTypes.h"
 
 using namespace tracekit;
 
@@ -17,7 +16,7 @@ TEST(MemoryAccessorTest, ReadU32)
 
     uintptr_t addr = gt_addr;  
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& mem = session.Ctx().Memory();
 
@@ -39,7 +38,7 @@ TEST(MemoryAccessorTest, ReadBytes256)
 
     uintptr_t addr = gt_addr;
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& mem = session.Ctx().Memory();
 
@@ -64,7 +63,7 @@ TEST(MemoryAccessorTest, WriteAndVerifyU32)
 
     uintptr_t addr = gt_addr;
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& mem = session.Ctx().Memory();
 
@@ -89,7 +88,7 @@ TEST(MemoryAccessorTest, ReadFloat)
 {
     uintptr_t addr = gt_addr;    // 这个地址必须是 float
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
     auto& mem = session.Ctx().Memory();
 
     float value = 0.0f;
@@ -107,7 +106,7 @@ TEST(MemoryAccessorTest, ReadDouble)
 
     uintptr_t addr = gt_addr;   // double 地址
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
     auto& mem = session.Ctx().Memory();
 
     double value = 0.0;
@@ -124,7 +123,7 @@ TEST(MemoryAccessorTest, ReadInt64)
 {
     uintptr_t addr = gt_addr;
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
     auto& mem = session.Ctx().Memory();
 
     int64_t value = 0;

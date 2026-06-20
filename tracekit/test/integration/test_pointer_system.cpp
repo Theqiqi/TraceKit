@@ -2,8 +2,7 @@
 #include <iostream>
 #include <iomanip>
 
-#include "session/DebugSession.h"
-#include "backend/Win32Runtime/Win32Runtime.h"
+#include "session/SessionTypes.h"
 #include "system/PointerSystem.h"
 #include "component/PointerComponent.h"
 
@@ -15,7 +14,7 @@ uintptr_t gt_addr = 0x00007FF72D900190;
 TEST(PointerSystemTest, ResolveAndReadU32)
 {
 
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& pointer = session.Pointer();
 
@@ -59,7 +58,7 @@ TEST(PointerSystemTest, ResolveAndReadU32)
 
 TEST(PointerSystemTest, ResolveInvalidPointer)
 {
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& pointer = session.Pointer();
 
@@ -75,7 +74,7 @@ TEST(PointerSystemTest, ResolveInvalidPointer)
 
 TEST(PointerSystemTest, ReadWithoutResolveShouldAutoResolve)
 {
-    DebugSession<Win32Runtime> session(pid);
+    Win32Session session(pid);
 
     auto& pointer = session.Pointer();
 

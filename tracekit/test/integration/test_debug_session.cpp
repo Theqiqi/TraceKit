@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "session/DebugSession.h"
-#include "backend/Win32Runtime/Win32Runtime.h"
+#include "session/SessionTypes.h"
 #include "system/PointerSystem.h"
 #include "component/PointerComponent.h"
 #include "system/HexSystem.h"
@@ -22,8 +21,8 @@ namespace {
 // 两个 Session 独立读取同一进程
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsSameProcess) {
-    DebugSession<Win32Runtime> session1(pid);
-    DebugSession<Win32Runtime> session2(pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& mem1 = session1.Ctx().Memory();
     auto& mem2 = session2.Ctx().Memory();
@@ -48,8 +47,8 @@ TEST(DebugSessionMultiTest, TwoSessionsSameProcess) {
 // 注意：此测试会修改目标进程内存并立即恢复。
 //       若测试中途崩溃，可能残留写入值。仅用于开发环境。
 TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite) {
-    DebugSession<Win32Runtime> session1(pid);
-    DebugSession<Win32Runtime> session2(pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& mem1 = session1.Ctx().Memory();
     auto& mem2 = session2.Ctx().Memory();
@@ -81,8 +80,8 @@ TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite) {
 // 两个 Session 交替使用不同子系统（Memory / Hex）
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems) {
-    DebugSession<Win32Runtime> session1(pid);
-    DebugSession<Win32Runtime> session2(pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     // session1 → MemoryAccessor
     auto& mem = session1.Ctx().Memory();
@@ -110,8 +109,8 @@ TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems) {
 // 两个 Session 同时使用 Pointer 系统
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem) {
-    DebugSession<Win32Runtime> session1(pid);
-    DebugSession<Win32Runtime> session2(pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& ptr1 = session1.Pointer();
     auto& ptr2 = session2.Pointer();
@@ -155,7 +154,7 @@ TEST(DebugSessionMultiRuntime, Win32AndDriverCoexist) {
     DWORD pid = 1234;
 
     // Win32 用户态 Session
-    DebugSession<Win32Runtime> win32Session(pid);
+    Win32Session win32Session(pid);
     auto& win32Mem = win32Session.Ctx().Memory();
     uint32_t win32Val = 0;
     bool win32Ok = win32Mem.Read(gt_addr, win32Val);
@@ -181,7 +180,7 @@ TEST(DebugSessionMultiRuntime, Win32AndDriverCoexist) {
 TEST(DebugSessionMultiRuntime, DifferentRuntimeHexSystem) {
     DWORD pid = 1234;
 
-    DebugSession<Win32Runtime> win32Session(pid);
+    Win32Session win32Session(pid);
     auto& win32Hex = win32Session.Hex();
 
     // DebugSession<DriverRuntime> driverSession(pid);
@@ -209,7 +208,7 @@ TEST(DebugSessionMultiRuntime, ThreeRuntimesCoexist) {
     DWORD pid = 1234;
 
     // 未来可能有 Win32 / Driver / Remote 三种 Runtime
-    DebugSession<Win32Runtime> win32(pid);
+    Win32Session win32(pid);
     // DebugSession<DriverRuntime> driver(pid);
     // DebugSession<RemoteRuntime> remote("192.168.1.100", 1337);
 
@@ -237,9 +236,9 @@ TEST(DebugSessionMultiRuntime, MultiRuntimeMultiProcess) {
     DWORD pidA = 1000;
     DWORD pidB = 2000;
 
-    DebugSession<Win32Runtime> s1(pidA);
+    Win32Session s1(pidA);
     // DebugSession<DriverRuntime> s2(pidA);   // 同一进程，不同后端
-    // DebugSession<Win32Runtime> s3(pidB);     // 不同进程，Win32
+    // Win32Session s3(pidB);     // 不同进程，Win32
     // DebugSession<DriverRuntime> s4(pidB);    // 不同进程，驱动
 
     // 所有 Session 互相独立 — 至少 Win32 session 应正常工作
