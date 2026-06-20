@@ -1,0 +1,23 @@
+# src/CMakeLists.txt
+
+# 收集所有核心代码（不包含 GUI）
+file(GLOB_RECURSE PROCESS_CORE_HEADERS
+    "${CMAKE_CURRENT_SOURCE_DIR}/accessor/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/backend/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/component/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/service/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/session/*.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system/*.h"
+)
+
+add_library(processcore
+    backend/Win32Runtime/Win32Runtime.cpp
+)
+
+target_include_directories(processcore PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+
+# GUI 单独构建
+add_subdirectory(app/gui)

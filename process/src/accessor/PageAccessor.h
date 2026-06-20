@@ -1,0 +1,30 @@
+#pragma once
+#include <windows.h>
+#include <cstdint>
+
+template<class Runtime>
+class PageAccessor {
+public:
+    explicit PageAccessor(Runtime& rt)
+        : runtime_(rt)
+    {
+    }
+
+    // 查询整个内存页信息
+    bool QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi) {
+        return runtime_.QueryPage(addr, mbi);
+    }
+
+    // 查询保护属性
+    bool QueryProtection(uintptr_t addr, DWORD& protectOut) {
+        return runtime_.QueryProtection(addr, protectOut);
+    }
+
+    // 修改保护属性（如果 Runtime 支持）
+    bool SetProtection(uintptr_t addr, size_t size, DWORD newProtect, DWORD& oldProtect) {
+        return runtime_.SetProtection(addr, size, newProtect, oldProtect);
+    }
+
+private:
+    Runtime& runtime_;
+};
