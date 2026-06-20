@@ -13,7 +13,7 @@
         "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/out/bin/Debug",
         "CMAKE_LIBRARY_OUTPUT_DIRECTORY": "${sourceDir}/out/lib/Debug",
         "CMAKE_ARCHIVE_OUTPUT_DIRECTORY": "${sourceDir}/out/lib/Debug",
-        "BUILD_TESTS": "OFF",
+        "BUILD_TESTS": "ON",
         "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
         "CMAKE_PREFIX_PATH": "C:/d/ccpplib/qt6.10.2-windows-x86_64-msvc2022-shared_debug"
       }

@@ -12,6 +12,7 @@ option(BUILD_TESTS "Build test suite" ON)
 
 if(BUILD_TESTS)
     enable_testing()
+    add_subdirectory(test/target)
     add_subdirectory(test/unit)
     add_subdirectory(test/integration)
 endif()

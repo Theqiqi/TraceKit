@@ -1,0 +1,72 @@
+#include <gtest/gtest.h>
+#include <iostream>
+#include <iomanip>
+
+#include "session/DebugSession.h"
+#include "system/HexSystem.h"
+#include "component/HexComponent.h"
+
+TEST(HexSystemTest, Read256Bytes)
+{
+    DWORD pid = 27964;   // 目标进程 PID
+    uintptr_t addr = 0x00007FF72D900180;  // 要读取的地址
+
+    DebugSession session(pid);
+    auto& hex = session.Hex();
+
+    // -----------------------------
+    // 构造 HexComponent
+    // -----------------------------
+    HexComponent comp;
+    comp.address = addr;
+    comp.count = 256;
+
+    // -----------------------------
+    // 调用 HexSystem 读取内存
+    // -----------------------------
+    bool ok = hex.Read(comp);
+
+    EXPECT_TRUE(ok) << "HexSystem.Read() failed";
+    if (!ok) return;
+
+    EXPECT_EQ(comp.bytes.size(), 256);
+
+    // -----------------------------
+    // 分行（16 字节一行）
+    // -----------------------------
+    auto lines = hex.GetLines(comp);
+    EXPECT_FALSE(lines.empty());
+
+    uintptr_t lineAddr = comp.address;
+
+    // -----------------------------
+    // 打印每一行（可选）
+    // -----------------------------
+    for (auto& line : lines) {
+        std::string hexStr = hex.GetHexString(line);
+        std::string asciiStr = hex.GetAsciiString(line);
+
+        std::cout << std::hex << lineAddr << "  "
+            << hexStr << " | "
+            << asciiStr << "\n";
+
+        lineAddr += line.size();
+    }
+}
+
+TEST(HexSystemTest, ReadInvalidAddress)
+{
+    DWORD pid = 27964;
+    DebugSession session(pid);
+
+    auto& hex = session.Hex();
+
+    HexComponent comp;
+    comp.address = 0xFFFFFFFFFFFFFFFFULL; // 明显无效地址
+    comp.count = 64;
+
+    bool ok = hex.Read(comp);
+
+    EXPECT_FALSE(ok);
+    EXPECT_TRUE(comp.bytes.empty());
+}

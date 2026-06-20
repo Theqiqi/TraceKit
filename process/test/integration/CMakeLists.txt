@@ -1,18 +1,22 @@
 enable_testing()
 find_package(GTest CONFIG REQUIRED)
 
-add_executable(process-integration-tests
-    test.cpp
+file(GLOB integration_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
 )
 
-target_include_directories(process-integration-tests
+add_executable(integration-tests ${integration_SOURCES})
+
+
+target_include_directories(integration-tests
 PRIVATE
     ${CMAKE_SOURCE_DIR}/src
 )
 
-target_link_libraries(process-integration-tests PRIVATE
+target_link_libraries(integration-tests PRIVATE
     GTest::gtest
     GTest::gtest_main
+    processcore
 )
 
-add_test(NAME IntegrationTests COMMAND process-integration-tests)
+add_test(NAME IntegrationTests COMMAND integration-tests)
