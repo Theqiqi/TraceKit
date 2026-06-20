@@ -19,11 +19,23 @@ std::vector<std::vector<uint8_t>> HexService::SplitLines(const HexComponent& com
 
 std::string HexService::ToHexString(const std::vector<uint8_t>& line) {
     std::ostringstream oss;
-    for (uint8_t b : line) {
-        oss << std::hex << std::setw(2) << std::setfill('0') << (int)b << " ";
+    oss << std::uppercase;  // 输出大写 HEX
+
+    for (size_t i = 0; i < line.size(); ++i) {
+        if (i > 0)
+            oss << " ";      // 只有前面加空格，不加尾部空格
+
+        oss << std::hex
+            << std::setw(2)
+            << std::setfill('0')
+            << static_cast<int>(line[i]);
     }
+
     return oss.str();
 }
+
+
+
 
 std::string HexService::ToAsciiString(const std::vector<uint8_t>& line) {
     std::string s;

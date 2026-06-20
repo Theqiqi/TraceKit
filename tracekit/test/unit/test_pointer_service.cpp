@@ -8,7 +8,7 @@ using namespace tracekit;
 // -----------------------------
 // 基础测试：两个偏移
 // -----------------------------
-TEST(PointerServiceTest, ComputeAddressChainBasic)
+TEST(PointerServiceTest, BasicTwoOffsets)
 {
     PointerComponent comp;
     comp.base = 0x1000;
@@ -36,6 +36,21 @@ TEST(PointerServiceTest, EmptyOffsets)
 }
 
 // -----------------------------
+// 单偏移
+// -----------------------------
+TEST(PointerServiceTest, SingleOffset)
+{
+    PointerComponent comp;
+    comp.base = 0x3000;
+    comp.offsets = { 0x88 };
+
+    auto chain = PointerService::ComputeAddressChain(comp);
+
+    ASSERT_EQ(chain.size(), 1);
+    EXPECT_EQ(chain[0], 0x3088);
+}
+
+// -----------------------------
 // 多级偏移链
 // -----------------------------
 TEST(PointerServiceTest, MultipleOffsets)
@@ -53,9 +68,9 @@ TEST(PointerServiceTest, MultipleOffsets)
 }
 
 // -----------------------------
-// 大数偏移（测试溢出行为）
+// 大地址 + 大偏移（测试溢出行为）
 // -----------------------------
-TEST(PointerServiceTest, LargeOffsets)
+TEST(PointerServiceTest, LargeAddressAndOffsets)
 {
     PointerComponent comp;
     comp.base = 0xFFFFFFFF00000000ULL;

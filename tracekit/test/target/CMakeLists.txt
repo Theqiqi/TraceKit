@@ -8,3 +8,10 @@ set_target_properties(TestTarget PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY 
     ${CMAKE_BINARY_DIR}/test_target
 )
+
+# 固定模块基址 + 关闭 ASLR
+target_link_options(TestTarget PRIVATE
+    "/DYNAMICBASE:NO"
+    "/FIXED"
+    "/BASE:0x140000000"
+)
