@@ -4,6 +4,8 @@
 #include <memory>
 
 
+namespace tracekit {
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -13,3 +15,5 @@ public:
 private:
  
 };
+
+} // namespace tracekit

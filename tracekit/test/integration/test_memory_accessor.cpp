@@ -4,10 +4,17 @@
 
 #include "session/DebugSession.h"
 
+using namespace tracekit;
+
+namespace {
+    DWORD pid = 24852;   // 目标进程 PID
+    uintptr_t gt_addr = 0x00007FF72D900190;// 要读取的地址
+}
+
 TEST(MemoryAccessorTest, ReadU32)
 {
-    DWORD pid = 27964;   // 目标进程 PID
-    uintptr_t addr = 0x00007FF72D900180;  // 要读取的地址
+
+    uintptr_t addr = gt_addr;  
 
     DebugSession session(pid);
 
@@ -28,8 +35,8 @@ TEST(MemoryAccessorTest, ReadU32)
 
 TEST(MemoryAccessorTest, ReadBytes256)
 {
-    DWORD pid = 27964;
-    uintptr_t addr = 0x00007FF72D900180;
+
+    uintptr_t addr = gt_addr;
 
     DebugSession session(pid);
 
@@ -53,8 +60,8 @@ TEST(MemoryAccessorTest, ReadBytes256)
 
 TEST(MemoryAccessorTest, WriteAndVerifyU32)
 {
-    DWORD pid = 27964;
-    uintptr_t addr = 0x00007FF72D900180;
+
+    uintptr_t addr = gt_addr;
 
     DebugSession session(pid);
 
@@ -79,8 +86,7 @@ TEST(MemoryAccessorTest, WriteAndVerifyU32)
 }
 TEST(MemoryAccessorTest, ReadFloat)
 {
-    DWORD pid = 27964;
-    uintptr_t addr = 0x00007FF72D900180;  // 这个地址必须是 float
+    uintptr_t addr = gt_addr;    // 这个地址必须是 float
 
     DebugSession session(pid);
     auto& mem = session.Ctx().Memory();
@@ -97,8 +103,8 @@ TEST(MemoryAccessorTest, ReadFloat)
 
 TEST(MemoryAccessorTest, ReadDouble)
 {
-    DWORD pid = 27964;
-    uintptr_t addr = 0x00007FF72D900188;  // double 地址
+
+    uintptr_t addr = gt_addr;   // double 地址
 
     DebugSession session(pid);
     auto& mem = session.Ctx().Memory();
@@ -115,8 +121,7 @@ TEST(MemoryAccessorTest, ReadDouble)
 
 TEST(MemoryAccessorTest, ReadInt64)
 {
-    DWORD pid = 27964;
-    uintptr_t addr = 0x00007FF72D900190;
+    uintptr_t addr = gt_addr;
 
     DebugSession session(pid);
     auto& mem = session.Ctx().Memory();

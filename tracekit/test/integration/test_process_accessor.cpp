@@ -4,6 +4,9 @@
 
 #include "session/DebugSession.h"
 #include "accessor/ProcessAccessor.h"
+
+using namespace tracekit;
+
 /*
 #include "component/ProcessComponent.h"
 #include "component/ModuleComponent.h"

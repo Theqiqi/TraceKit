@@ -7,6 +7,8 @@
 #include "system/PointerSystem.h"
 #include "system/HexSystem.h"
 
+namespace tracekit {
+
 class DebugSession {
 public:
     using Runtime = Win32Runtime;
@@ -47,3 +49,5 @@ private:
     PointerSystem<Runtime> pointerSystem_;
     HexSystem<Runtime> hexSystem_;
 };
+
+} // namespace tracekit

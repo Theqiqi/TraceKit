@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <functional>
 
+namespace tracekit {
+
 template<class Runtime>
 class MemoryAccessor {
 public:
@@ -46,3 +48,5 @@ private:
             };
     }
 };
+
+} // namespace tracekit

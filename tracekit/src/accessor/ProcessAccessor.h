@@ -2,6 +2,8 @@
 #include <string>
 #include <cstdint>
 
+namespace tracekit {
+
 template<class Runtime>
 class ProcessAccessor {
 public:
@@ -24,3 +26,5 @@ public:
 private:
     Runtime& runtime_;
 };
+
+} // namespace tracekit

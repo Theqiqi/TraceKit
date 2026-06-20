@@ -6,10 +6,18 @@
 #include "system/HexSystem.h"
 #include "component/HexComponent.h"
 
+using namespace tracekit;
+
+namespace {
+    DWORD pid = 24852;   // 目标进程 PID
+    uintptr_t gt_addr = 0x00007FF72D900190;// 要读取的地址
+}
+
+
 TEST(HexSystemTest, Read256Bytes)
 {
-    DWORD pid = 27964;   // 目标进程 PID
-    uintptr_t addr = 0x00007FF72D900180;  // 要读取的地址
+ 
+    uintptr_t addr = gt_addr;
 
     DebugSession session(pid);
     auto& hex = session.Hex();
@@ -56,7 +64,7 @@ TEST(HexSystemTest, Read256Bytes)
 
 TEST(HexSystemTest, ReadInvalidAddress)
 {
-    DWORD pid = 27964;
+ 
     DebugSession session(pid);
 
     auto& hex = session.Hex();

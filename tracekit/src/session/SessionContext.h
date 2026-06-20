@@ -4,6 +4,8 @@
 #include "accessor/PageAccessor.h"
 
 
+namespace tracekit {
+
 template<class Runtime> class MemoryAccessor;
 template<class Runtime> class ProcessAccessor;
 template<class Runtime> class PageAccessor;
@@ -19,3 +21,5 @@ public:
     ProcessAccessor<Runtime>& Process() { return *process; }
     PageAccessor<Runtime>& Page() { return *page; }
 };
+
+} // namespace tracekit

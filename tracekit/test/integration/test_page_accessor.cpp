@@ -4,6 +4,9 @@
 
 #include "session/DebugSession.h"
 #include "accessor/PageAccessor.h"
+
+using namespace tracekit;
+
 /*
 #include "component/PageComponent.h"
 

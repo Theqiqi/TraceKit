@@ -3,6 +3,8 @@
 #include "component/PointerComponent.h"
 #include "service/PointerService.h"
 
+using namespace tracekit;
+
 // -----------------------------
 // 基础测试：两个偏移
 // -----------------------------

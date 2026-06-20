@@ -5,6 +5,8 @@
 #include "service/HexService.h"
 #include "component/HexComponent.h"
 
+using namespace tracekit;
+
 // -----------------------------
 // 测试 SplitLines（按 16 字节分行）
 // -----------------------------

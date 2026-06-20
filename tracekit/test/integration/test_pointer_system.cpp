@@ -6,9 +6,14 @@
 #include "system/PointerSystem.h"
 #include "component/PointerComponent.h"
 
+using namespace tracekit;
+
+DWORD pid = 27964;   // 目标进程 PID
+uintptr_t gt_addr = 0x00007FF72D900190;
+
 TEST(PointerSystemTest, ResolveAndReadU32)
 {
-    DWORD pid = 27964;   // 目标进程 PID
+
     DebugSession session(pid);
 
     auto& pointer = session.Pointer();
@@ -18,7 +23,7 @@ TEST(PointerSystemTest, ResolveAndReadU32)
     // base -> [offset1]
     // -----------------------------
     PointerComponent comp;
-    comp.base = 0x00007FF72D900180;   // 你要测试的基址
+    comp.base = gt_addr;   // 你要测试的基址
     comp.offsets = { 0x10 };          // 示例偏移链
     comp.valid = false;
 
@@ -53,7 +58,6 @@ TEST(PointerSystemTest, ResolveAndReadU32)
 
 TEST(PointerSystemTest, ResolveInvalidPointer)
 {
-    DWORD pid = 27964;
     DebugSession session(pid);
 
     auto& pointer = session.Pointer();
@@ -70,13 +74,12 @@ TEST(PointerSystemTest, ResolveInvalidPointer)
 
 TEST(PointerSystemTest, ReadWithoutResolveShouldAutoResolve)
 {
-    DWORD pid = 27964;
     DebugSession session(pid);
 
     auto& pointer = session.Pointer();
 
     PointerComponent comp;
-    comp.base = 0x00007FF72D900180;
+    comp.base = gt_addr;
     comp.offsets = { 0x10 };
     comp.valid = false;  // 故意不调用 Resolve()
 

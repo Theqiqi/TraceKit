@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string>
 
+namespace tracekit {
+
 class Win32Runtime {
 public:
     Win32Runtime();
@@ -26,3 +28,5 @@ public:
 private:
     HANDLE handle_ = nullptr;
 };
+
+} // namespace tracekit

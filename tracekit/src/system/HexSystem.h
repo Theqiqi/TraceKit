@@ -6,6 +6,8 @@
 #include "service/HexService.h"
 #include "session/SessionContext.h" 
 
+namespace tracekit {
+
 template<class Runtime>
 class HexSystem {
 public:
@@ -44,3 +46,5 @@ public:
 private:
     SessionContext<Runtime>& ctx_;
 };
+
+} // namespace tracekit

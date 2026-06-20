@@ -3,6 +3,8 @@
 #include <cstdint>
 #include "component/PointerComponent.h"
 
+namespace tracekit {
+
 class PointerService {
 public:
     // 计算偏移链（不解引用）
@@ -20,3 +22,5 @@ public:
         return chain;
     }
 };
+
+} // namespace tracekit

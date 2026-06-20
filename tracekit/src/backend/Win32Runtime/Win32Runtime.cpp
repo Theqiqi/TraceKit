@@ -1,5 +1,7 @@
 #include "Win32Runtime.h"
 
+namespace tracekit {
+
 Win32Runtime::Win32Runtime() {}
 
 Win32Runtime::~Win32Runtime() {
@@ -99,3 +101,5 @@ DWORD Win32Runtime::FindPidByName(const std::wstring& name) {
     CloseHandle(snap);
     return 0;
 }
+
+} // namespace tracekit

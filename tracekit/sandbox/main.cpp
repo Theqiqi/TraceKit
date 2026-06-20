@@ -5,6 +5,8 @@
 #include "system/HexSystem.h"
 #include "component/HexComponent.h"
 
+using namespace tracekit;
+
 // 读取某地址的 4 字节（uint32_t）
 void ReadU32(DebugSession& session, uintptr_t address)
 {

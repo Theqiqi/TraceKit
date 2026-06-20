@@ -4,6 +4,8 @@
 
 #include "service/HexService.h"
 
+using namespace tracekit;
+
 // -----------------------------
 // 测试 ToHexString：基础字节
 // -----------------------------

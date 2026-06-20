@@ -6,6 +6,8 @@
 #include <sstream>
 #include "component/HexComponent.h"
 
+namespace tracekit {
+
 class HexService {
 public:
     // 将 bytes 切成 16 字节一行
@@ -42,3 +44,5 @@ public:
         return s;
     }
 };
+
+} // namespace tracekit

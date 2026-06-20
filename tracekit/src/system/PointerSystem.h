@@ -6,6 +6,8 @@
 #include "service/PointerService.h"
 #include "session/SessionContext.h"
 
+namespace tracekit {
+
 template<class Runtime>
 class PointerSystem {
 public:
@@ -54,3 +56,5 @@ public:
 private:
     SessionContext<Runtime>& ctx_;
 };
+
+} // namespace tracekit

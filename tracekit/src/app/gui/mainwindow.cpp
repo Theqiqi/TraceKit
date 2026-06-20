@@ -2,6 +2,8 @@
 
 #include <QMenuBar>
 
+namespace tracekit {
+
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
@@ -15,3 +17,4 @@ MainWindow::~MainWindow()
 {
 }
 
+} // namespace tracekit

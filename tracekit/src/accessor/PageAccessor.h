@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <cstdint>
 
+namespace tracekit {
+
 template<class Runtime>
 class PageAccessor {
 public:
@@ -28,3 +30,5 @@ public:
 private:
     Runtime& runtime_;
 };
+
+} // namespace tracekit
