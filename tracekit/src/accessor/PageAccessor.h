@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 #include <cstdint>
+#include "component/PageComponent.h"
 
 namespace tracekit {
 
@@ -13,8 +14,9 @@ public:
     }
 
     // 查询整个内存页信息
-    bool QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi) {
-        return runtime_.QueryPage(addr, mbi);
+
+    bool Query(PageComponent& comp) {
+        return runtime_.QueryPage(comp);
     }
 
     // 查询保护属性

@@ -1,105 +1,307 @@
 #include "Win32Runtime.h"
+#include <Psapi.h>   // GetProcessMemoryInfo
+#pragma comment(lib, "Psapi.lib")
 
 namespace tracekit {
 
-Win32Runtime::Win32Runtime() {}
+    Win32Runtime::Win32Runtime() {}
 
-Win32Runtime::~Win32Runtime() {
-    Shutdown();
-}
-
-bool Win32Runtime::Initialize(DWORD pid) {
-    Shutdown();
-    handle_ = OpenProcess(
-        PROCESS_VM_READ |
-        PROCESS_VM_WRITE |
-        PROCESS_VM_OPERATION |
-        PROCESS_QUERY_INFORMATION,
-        FALSE,
-        pid
-    );
-    return handle_ != nullptr;
-}
-
-void Win32Runtime::Shutdown() {
-    if (handle_) {
-        CloseHandle(handle_);
-        handle_ = nullptr;
+    Win32Runtime::~Win32Runtime() {
+        Shutdown();
     }
-}
 
-HANDLE Win32Runtime::Handle() const {
-    return handle_;
-}
+    bool Win32Runtime::Initialize(DWORD pid) {
+        Shutdown();
 
-bool Win32Runtime::DoRead(uintptr_t addr, void* buf, size_t size) {
-    SIZE_T read = 0;
-    return ReadProcessMemory(
-        handle_,
-        reinterpret_cast<LPCVOID>(addr),
-        buf,
-        size,
-        &read
-    ) != FALSE;
-}
+        handle_ = OpenProcess(
+            PROCESS_VM_READ |
+            PROCESS_VM_WRITE |
+            PROCESS_VM_OPERATION |
+            PROCESS_QUERY_INFORMATION,
+            FALSE,
+            pid
+        );
 
-bool Win32Runtime::DoWrite(uintptr_t addr, const void* buf, size_t size) {
-    SIZE_T written = 0;
-    return WriteProcessMemory(
-        handle_,
-        reinterpret_cast<LPVOID>(addr),
-        buf,
-        size,
-        &written
-    ) != FALSE;
-}
+        if (!handle_) {
+            pid_ = 0;
+            return false;
+        }
 
-bool Win32Runtime::QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi) {
-    return VirtualQueryEx(
-        handle_,
-        reinterpret_cast<LPCVOID>(addr),
-        &mbi,
-        sizeof(mbi)
-    ) == sizeof(mbi);
-}
+        pid_ = pid;
+        return true;
+    }
 
-bool Win32Runtime::QueryProtection(uintptr_t addr, DWORD& protectOut) {
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!QueryPage(addr, mbi))
-        return false;
-    protectOut = mbi.Protect;
-    return true;
-}
+    void Win32Runtime::Shutdown() {
+        if (handle_) {
+            CloseHandle(handle_);
+            handle_ = nullptr;
+        }
+        pid_ = 0;
+    }
 
-bool Win32Runtime::SetProtection(uintptr_t addr, size_t size, DWORD newProtect, DWORD& oldProtect) {
-    return VirtualProtectEx(
-        handle_,
-        reinterpret_cast<LPVOID>(addr),
-        size,
-        newProtect,
-        &oldProtect
-    ) != FALSE;
-}
 
-DWORD Win32Runtime::FindPidByName(const std::wstring& name) {
-    PROCESSENTRY32W entry{};
-    entry.dwSize = sizeof(entry);
+    bool Win32Runtime::DoRead(uintptr_t addr, void* buf, size_t size) {
+        SIZE_T read = 0;
+        return ReadProcessMemory(
+            handle_,
+            reinterpret_cast<LPCVOID>(addr),
+            buf,
+            size,
+            &read
+        ) != FALSE;
+    }
 
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE)
+    bool Win32Runtime::DoWrite(uintptr_t addr, const void* buf, size_t size) {
+        SIZE_T written = 0;
+        return WriteProcessMemory(
+            handle_,
+            reinterpret_cast<LPVOID>(addr),
+            buf,
+            size,
+            &written
+        ) != FALSE;
+    }
+
+    bool Win32Runtime::QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi) {
+        return VirtualQueryEx(
+            handle_,
+            reinterpret_cast<LPCVOID>(addr),
+            &mbi,
+            sizeof(mbi)
+        ) == sizeof(mbi);
+    }
+    bool Win32Runtime::QueryPage(PageComponent& comp)
+    {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!QueryPage(comp.address, mbi))
+            return false;
+
+        comp.baseAddress = (uintptr_t)mbi.BaseAddress;
+        comp.regionSize = mbi.RegionSize;
+        comp.protect = mbi.Protect;
+        comp.state = mbi.State;
+        comp.type = mbi.Type;
+
+        return true;
+    }
+
+    bool Win32Runtime::QueryProtection(uintptr_t addr, DWORD& protectOut) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!QueryPage(addr, mbi))
+            return false;
+        protectOut = mbi.Protect;
+        return true;
+    }
+
+    bool Win32Runtime::SetProtection(uintptr_t addr, size_t size, DWORD newProtect, DWORD& oldProtect) {
+        return VirtualProtectEx(
+            handle_,
+            reinterpret_cast<LPVOID>(addr),
+            size,
+            newProtect,
+            &oldProtect
+        ) != FALSE;
+    }
+
+    // -------------------- process --------------------
+
+    std::vector<PROCESSENTRY32W> Win32Runtime::EnumProcessesRaw() const {
+        std::vector<PROCESSENTRY32W> list;
+
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap == INVALID_HANDLE_VALUE)
+            return list;
+
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+
+        if (Process32FirstW(snap, &entry)) {
+            do {
+                list.push_back(entry);
+            } while (Process32NextW(snap, &entry));
+        }
+
+        CloseHandle(snap);
+        return list;
+    }
+
+    std::vector<ProcessInfo> Win32Runtime::ListProcesses() const {
+        std::vector<ProcessInfo> out;
+        auto raw = EnumProcessesRaw();
+
+        for (auto& e : raw) {
+            ProcessInfo info;
+            info.pid = e.th32ProcessID;
+            info.name = e.szExeFile;
+            out.push_back(info);
+        }
+        return out;
+    }
+
+    DWORD Win32Runtime::FindPidByName(const std::wstring& name) {
+        Win32Runtime rt;
+        // 这里不需要 Initialize，因为只用快照 API
+        auto raw = rt.EnumProcessesRaw();
+        for (auto& e : raw) {
+            if (_wcsicmp(e.szExeFile, name.c_str()) == 0)
+                return e.th32ProcessID;
+        }
         return 0;
-
-    if (Process32FirstW(snap, &entry)) {
-        do {
-            if (_wcsicmp(entry.szExeFile, name.c_str()) == 0) {
-                CloseHandle(snap);
-                return entry.th32ProcessID;
-            }
-        } while (Process32NextW(snap, &entry));
     }
 
-    CloseHandle(snap);
-    return 0;
-}
+    // -------------------- module --------------------
+
+    std::vector<MODULEENTRY32W> Win32Runtime::EnumModulesRaw() const {
+        std::vector<MODULEENTRY32W> list;
+
+        if (!pid_)
+            return list;
+
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid_);
+        if (snap == INVALID_HANDLE_VALUE)
+            return list;
+
+        MODULEENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+
+        if (Module32FirstW(snap, &entry)) {
+            do {
+                list.push_back(entry);
+            } while (Module32NextW(snap, &entry));
+        }
+
+        CloseHandle(snap);
+        return list;
+    }
+
+    std::vector<ModuleInfo> Win32Runtime::ListModules() const {
+        std::vector<ModuleInfo> list;
+        auto raw = EnumModulesRaw();
+
+        for (auto& entry : raw) {
+            ModuleInfo info;
+            info.base = reinterpret_cast<uintptr_t>(entry.modBaseAddr);
+            info.size = entry.modBaseSize;
+            info.name = entry.szModule;
+            info.path = entry.szExePath;
+            list.push_back(info);
+        }
+
+        return list;
+    }
+
+    uintptr_t Win32Runtime::GetModuleBase(const std::wstring& moduleName) const {
+        auto modules = ListModules();
+        for (auto& m : modules) {
+            if (_wcsicmp(m.name.c_str(), moduleName.c_str()) == 0)
+                return m.base;
+        }
+        return 0;
+    }
+
+    bool Win32Runtime::GetModuleInfo(const std::wstring& moduleName, ModuleInfo& out) const {
+        auto modules = ListModules();
+        for (auto& m : modules) {
+            if (_wcsicmp(m.name.c_str(), moduleName.c_str()) == 0) {
+                out = m;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------
+// 1) 基本信息（来自 Toolhelp32Snapshot）
+// ------------------------------------------------------------
+    bool Win32Runtime::GetProcessBasicInfo(DWORD pid, ProcessBasicInfo& out) const
+    {
+        auto list = EnumProcessesRaw();
+        for (auto& e : list) {
+            if (e.th32ProcessID == pid) {
+                out.pid = pid;
+                out.name = e.szExeFile;
+                out.parentPid = e.th32ParentProcessID;
+                out.threadCount = e.cntThreads;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------
+    // 2) 内存信息（WorkingSetSize）
+    // ------------------------------------------------------------
+    bool Win32Runtime::GetProcessMemory(DWORD pid, size_t& out) const
+    {
+        if (pid != pid_ || !handle_)
+            return false;
+
+        PROCESS_MEMORY_COUNTERS pmc{};
+        if (!GetProcessMemoryInfo(handle_, &pmc, sizeof(pmc)))
+            return false;
+
+        out = pmc.WorkingSetSize;
+        return true;
+    }
+
+
+    // ------------------------------------------------------------
+    // 3) CPU 时间（kernel + user）
+    // ------------------------------------------------------------
+    bool Win32Runtime::GetProcessCpu(DWORD pid, double& out) const
+    {
+        if (pid != pid_ || !handle_)
+            return false;
+
+        FILETIME ftCreate{}, ftExit{}, ftKernel{}, ftUser{};
+        if (!GetProcessTimes(handle_, &ftCreate, &ftExit, &ftKernel, &ftUser))
+            return false;
+
+        ULARGE_INTEGER k{}, u{};
+        k.LowPart = ftKernel.dwLowDateTime;
+        k.HighPart = ftKernel.dwHighDateTime;
+        u.LowPart = ftUser.dwLowDateTime;
+        u.HighPart = ftUser.dwHighDateTime;
+
+        out = double(k.QuadPart + u.QuadPart) / 10000000.0; // 秒
+        return true;
+    }
+
+
+    // ------------------------------------------------------------
+    // 4) 优先级
+    // ------------------------------------------------------------
+    bool Win32Runtime::GetProcessPriority(DWORD pid, uint32_t& out) const
+    {
+        if (pid != pid_ || !handle_)
+            return false;
+
+        DWORD pri = GetPriorityClass(handle_);
+        if (!pri)
+            return false;
+
+        out = pri;
+        return true;
+    }
+
+
+    // ------------------------------------------------------------
+    // 5) 完整路径
+    // ------------------------------------------------------------
+    bool Win32Runtime::GetProcessPath(DWORD pid, std::wstring& out) const
+    {
+        if (pid != pid_ || !handle_)
+            return false;
+
+        wchar_t buf[MAX_PATH];
+        DWORD size = MAX_PATH;
+
+        if (!QueryFullProcessImageNameW(handle_, 0, buf, &size))
+            return false;
+
+        out = buf;
+        return true;
+    }
+
 
 } // namespace tracekit

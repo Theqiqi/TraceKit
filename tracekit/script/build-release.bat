@@ -9,4 +9,3 @@ set GIT_SSL_NO_VERIFY=1
 cmake --preset release
 cmake --build --preset release --parallel
 endlocal
-pause

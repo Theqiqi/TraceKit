@@ -2,7 +2,9 @@ enable_testing()
 find_package(GTest CONFIG REQUIRED)
 
 file(GLOB integration_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/accessor/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/system/*.cpp"
 )
 
 add_executable(integration-tests ${integration_SOURCES})

@@ -8,4 +8,4 @@ set GIT_SSL_NO_VERIFY=1
 cmake --preset debug
 cmake --build --preset debug --parallel
 endlocal
-pause
+
