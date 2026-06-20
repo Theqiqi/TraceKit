@@ -4,17 +4,17 @@ set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-add_executable(process
+add_executable(TraceKit
     main.cpp
     mainwindow.cpp
 )
 
-target_include_directories(process PRIVATE
+target_include_directories(TraceKit PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/src
 )
 
-target_link_libraries(process PRIVATE
+target_link_libraries(TraceKit PRIVATE
     Qt6::Widgets
-    processcore
+    tracekitcore
 )

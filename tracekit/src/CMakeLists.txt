@@ -10,11 +10,11 @@ file(GLOB_RECURSE PROCESS_CORE_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/system/*.h"
 )
 
-add_library(processcore
+add_library(tracekitcore
     backend/Win32Runtime/Win32Runtime.cpp
 )
 
-target_include_directories(processcore PUBLIC
+target_include_directories(tracekitcore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 

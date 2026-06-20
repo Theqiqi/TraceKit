@@ -1,7 +1,7 @@
 {
-  "name": "process",
+  "name": "tracekit",
   "version": "0.1.0",
-  "description": "process - system-level debugging and analysis tool platform",
+  "description": "tracekit - system-level debugging and analysis tool platform",
   "builtin-baseline": "9849e070ad4c3383890fb1c80ae0c54325e2484a",
   "dependencies": [
     "gtest"  

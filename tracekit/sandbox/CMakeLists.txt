@@ -11,7 +11,7 @@ target_include_directories(sandbox PRIVATE
     ${PROJECT_SOURCE_DIR}/src
 )
 
-# 关键：链接 processcore（包含 Win32Runtime.cpp）
+# 关键：链接 tracekitcore（包含 Win32Runtime.cpp）
 target_link_libraries(sandbox PRIVATE
-    processcore
+    tracekitcore
 )

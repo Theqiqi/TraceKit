@@ -16,7 +16,7 @@ PRIVATE
 target_link_libraries(integration-tests PRIVATE
     GTest::gtest
     GTest::gtest_main
-    processcore
+    tracekitcore
 )
 
 add_test(NAME IntegrationTests COMMAND integration-tests)

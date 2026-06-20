@@ -16,6 +16,7 @@ target_link_libraries(unit-tests PRIVATE
 
     GTest::gtest
     GTest::gtest_main
+     tracekitcore
 )
 
 add_test(NAME UnitTests COMMAND unit-tests)
