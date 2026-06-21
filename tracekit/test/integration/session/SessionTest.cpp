@@ -14,24 +14,14 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-    constexpr uintptr_t kTargetOffset = 0x190;   // 相对模块基址的偏移
 
-    DWORD     g_pid = 0;
-    uintptr_t g_addr = 0;
-
-    bool ResolveTarget()
+    // 参数化版本：传入 offset，返回 pid 和最终地址
+    bool ResolveTarget(uintptr_t offset, DWORD& pidOut, uintptr_t& addrOut)
     {
-        if (g_pid != 0 && g_addr != 0)
-            return true;
-
-        // 1) 查 PID
         DWORD pid = Win32Runtime::FindPidByName(kTargetName);
         if (!pid)
             return false;
 
-        g_pid = pid;
-
-        // 2) 查模块基址
         Win32Session session(pid);
         auto& mod = session.Ctx().Module();
 
@@ -39,8 +29,8 @@ namespace {
         if (!base)
             return false;
 
-        // 3) 计算最终地址
-        g_addr = base + kTargetOffset;
+        pidOut = pid;
+        addrOut = base + offset;
         return true;
     }
 }
@@ -54,17 +44,21 @@ namespace {
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
 
-    Win32Session session1(g_pid);
-    Win32Session session2(g_pid);
+    // 使用可写全局变量的 RVA，例如 g_value = 0xE000
+    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
+
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& mem1 = session1.Ctx().Memory();
     auto& mem2 = session2.Ctx().Memory();
 
     uint32_t v1 = 0, v2 = 0;
-    bool ok1 = mem1.Read(g_addr, v1);
-    bool ok2 = mem2.Read(g_addr, v2);
+    bool ok1 = mem1.Read(addr, v1);
+    bool ok2 = mem2.Read(addr, v2);
 
     EXPECT_TRUE(ok1);
     EXPECT_TRUE(ok2);
@@ -78,29 +72,31 @@ TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
+    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
 
-    Win32Session session1(g_pid);
-    Win32Session session2(g_pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& mem1 = session1.Ctx().Memory();
     auto& mem2 = session2.Ctx().Memory();
 
     uint32_t original = 0;
-    ASSERT_TRUE(mem1.Read(g_addr, original));
+    ASSERT_TRUE(mem1.Read(addr, original));
 
     uint32_t testVal1 = 0xAAAAAAAA;
 
     // session1 写
-    EXPECT_TRUE(mem1.Write(g_addr, testVal1));
+    EXPECT_TRUE(mem1.Write(addr, testVal1));
 
     // session2 读
     uint32_t readByS2 = 0;
-    EXPECT_TRUE(mem2.Read(g_addr, readByS2));
+    EXPECT_TRUE(mem2.Read(addr, readByS2));
     EXPECT_EQ(readByS2, testVal1);
 
     // 恢复原值
-    mem1.Write(g_addr, original);
+    mem1.Write(addr, original);
 }
 
 // -----------------------------
@@ -108,20 +104,22 @@ TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
+    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
 
-    Win32Session session1(g_pid);
-    Win32Session session2(g_pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     // session1 → Memory
     auto& mem = session1.Ctx().Memory();
     uint32_t value = 0;
-    EXPECT_TRUE(mem.Read(g_addr, value));
+    EXPECT_TRUE(mem.Read(addr, value));
 
     // session2 → Hex
     auto& hex = session2.Hex();
     HexComponent comp;
-    comp.address = g_addr;
+    comp.address = addr;
     comp.count = 64;
 
     EXPECT_TRUE(hex.Read(comp));
@@ -133,19 +131,21 @@ TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
+    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
 
-    Win32Session session1(g_pid);
-    Win32Session session2(g_pid);
+    Win32Session session1(pid);
+    Win32Session session2(pid);
 
     auto& ptr1 = session1.Pointer();
     auto& ptr2 = session2.Pointer();
 
     PointerComponent comp1;
-    comp1.base = g_addr;
+    comp1.base = addr;
 
     PointerComponent comp2;
-    comp2.base = g_addr;
+    comp2.base = addr;
 
     uint32_t v1 = 0, v2 = 0;
     bool ok1 = ptr1.Read(comp1, v1);
@@ -157,6 +157,7 @@ TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem)
     if (ok1 && ok2)
         EXPECT_EQ(v1, v2);
 }
+
 
 
 // ============================================================================

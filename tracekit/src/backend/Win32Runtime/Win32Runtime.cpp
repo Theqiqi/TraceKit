@@ -40,7 +40,7 @@ namespace tracekit {
     }
 
 
-    bool Win32Runtime::DoRead(uintptr_t addr, void* buf, size_t size) {
+    bool Win32Runtime::DoReadRaw(uintptr_t addr, void* buf, size_t size) {
         SIZE_T read = 0;
         return ReadProcessMemory(
             handle_,
@@ -50,8 +50,8 @@ namespace tracekit {
             &read
         ) != FALSE;
     }
-
-    bool Win32Runtime::DoWrite(uintptr_t addr, const void* buf, size_t size) {
+    bool Win32Runtime::DoWriteRaw(uintptr_t addr, const void* buf, size_t size)
+    {
         SIZE_T written = 0;
         return WriteProcessMemory(
             handle_,
@@ -59,8 +59,43 @@ namespace tracekit {
             buf,
             size,
             &written
-        ) != FALSE;
+        ) && written == size;
     }
+
+    bool Win32Runtime::DoWriteSafe(uintptr_t addr, const void* buf, size_t size)
+    {
+        DWORD oldProtect = 0;
+        DWORD currentProtect = 0;
+
+        if (!QueryProtection(addr, currentProtect))
+            return false;
+
+        bool needRestore = false;
+
+        if (!(currentProtect & PAGE_READWRITE) &&
+            !(currentProtect & PAGE_WRITECOPY) &&
+            !(currentProtect & PAGE_EXECUTE_READWRITE) &&
+            !(currentProtect & PAGE_EXECUTE_WRITECOPY))
+        {
+            if (!SetProtection(addr, size, PAGE_EXECUTE_READWRITE, oldProtect))
+                return false;
+
+            needRestore = true;
+        }
+
+        bool ok = DoWriteRaw(addr, buf, size);
+
+        if (needRestore) {
+            DWORD tmp = 0;
+            SetProtection(addr, size, oldProtect, tmp);
+        }
+
+        return ok;
+    }
+
+
+
+
 
     bool Win32Runtime::QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi) {
         return VirtualQueryEx(

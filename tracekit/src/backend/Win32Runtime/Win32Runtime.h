@@ -24,12 +24,14 @@ namespace tracekit {
         DWORD  Pid()    const { return pid_; }
 
         // memory
-        bool DoRead(uintptr_t addr, void* buf, size_t size);
-        bool DoWrite(uintptr_t addr, const void* buf, size_t size);
+        bool DoReadRaw(uintptr_t addr, void* buf, size_t size);
+        bool DoWriteRaw(uintptr_t addr, const void* buf, size_t size);
         bool QueryPage(uintptr_t addr, MEMORY_BASIC_INFORMATION& mbi);
         bool QueryProtection(uintptr_t addr, DWORD& protectOut);
         bool SetProtection(uintptr_t addr, size_t size, DWORD newProtect, DWORD& oldProtect);
         bool QueryPage(PageComponent& comp);
+        bool DoWriteSafe(uintptr_t addr, const void* buf, size_t size);
+
         // process enumeration（轻量列表）
         std::vector<ProcessInfo> ListProcesses() const;
         static DWORD FindPidByName(const std::wstring& name);

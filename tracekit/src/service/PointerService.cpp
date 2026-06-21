@@ -6,10 +6,11 @@ namespace tracekit {
         std::vector<uintptr_t> chain;
         chain.reserve(comp.offsets.size());
 
-        uintptr_t base = comp.base;
+        uintptr_t current = comp.base;
 
         for (uintptr_t off : comp.offsets) {
-            chain.push_back(base + off);   // ✔ 正确：每一级都基于 base
+            current += off;          // ★ 累加偏移
+            chain.push_back(current);
         }
 
         return chain;

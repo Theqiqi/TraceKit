@@ -41,12 +41,13 @@ private:
 
     void bind_impl() {
         read_impl_ = [this](uintptr_t a, void* b, size_t s) {
-            return runtime_.DoRead(a, b, s);
+            return runtime_.DoReadRaw(a, b, s);
             };
         write_impl_ = [this](uintptr_t a, const void* b, size_t s) {
-            return runtime_.DoWrite(a, b, s);
+            return runtime_.DoWriteSafe(a, b, s);   // 默认安全写入
             };
     }
+
 };
 
 } // namespace tracekit

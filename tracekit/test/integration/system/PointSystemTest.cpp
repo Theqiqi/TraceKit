@@ -11,33 +11,21 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-    constexpr uintptr_t kTargetOffset = 0x190;   // 相对模块基址的偏移
 
-    DWORD     g_pid = 0;
-    uintptr_t g_addr = 0;
-
-    bool ResolveTarget()
+    // 传入 offset，返回 pid 和地址
+    bool ResolveTarget(uintptr_t offset, DWORD& pidOut, uintptr_t& addrOut)
     {
-        if (g_pid != 0 && g_addr != 0)
-            return true;
-
-        // 1) 查 PID
         DWORD pid = Win32Runtime::FindPidByName(kTargetName);
-        if (!pid)
-            return false;
+        if (!pid) return false;
 
-        g_pid = pid;
-
-        // 2) 查模块基址
         Win32Session session(pid);
         auto& mod = session.Ctx().Module();
 
         uintptr_t base = mod.GetModuleBase(kTargetName);
-        if (!base)
-            return false;
+        if (!base) return false;
 
-        // 3) 计算最终地址
-        g_addr = base + kTargetOffset;
+        pidOut = pid;
+        addrOut = base + offset;
         return true;
     }
 }
@@ -51,14 +39,18 @@ namespace {
 // -----------------------------
 TEST(PointerSystemTest, ResolveAndReadU32)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
 
-    Win32Session session(g_pid);
+    // g_root 的 RVA = 0xE050
+    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr));
+
+    Win32Session session(pid);
     auto& pointer = session.Pointer();
 
     PointerComponent comp;
-    comp.base = g_addr;
-    comp.offsets = { 0x10 };
+    comp.base = addr;                     // &g_root
+    comp.offsets = { 0x0, 0x10, 0x10, 0x10 }; // root → n1 → n2 → n3 → value
     comp.valid = false;
 
     bool ok = pointer.Resolve(comp);
@@ -66,22 +58,10 @@ TEST(PointerSystemTest, ResolveAndReadU32)
     EXPECT_TRUE(ok);
     EXPECT_TRUE(comp.valid);
 
-    if (!ok) return;
-
-    std::cout << "Pointer resolved to: 0x"
-        << std::hex << comp.result << std::dec << "\n";
-
     uint32_t value = 0;
     bool readOk = pointer.Read(comp, value);
 
     EXPECT_TRUE(readOk);
-
-    if (readOk) {
-        std::cout << "PointerSystem.Read: 0x"
-            << std::hex << comp.result
-            << " = 0x" << value
-            << std::dec << " (" << value << ")\n";
-    }
 }
 
 // -----------------------------
@@ -89,14 +69,18 @@ TEST(PointerSystemTest, ResolveAndReadU32)
 // -----------------------------
 TEST(PointerSystemTest, ResolveInvalidPointer)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
 
-    Win32Session session(g_pid);
+    // 仍然需要一个有效 pid
+    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr));
+
+    Win32Session session(pid);
     auto& pointer = session.Pointer();
 
     PointerComponent comp;
     comp.base = 0xFFFFFFFFFFFFFFFFULL; // 明显无效
-    comp.offsets = { 0x10 };
+    comp.offsets = { 0x10, 0x10, 0x10 };
 
     bool ok = pointer.Resolve(comp);
 
@@ -109,15 +93,18 @@ TEST(PointerSystemTest, ResolveInvalidPointer)
 // -----------------------------
 TEST(PointerSystemTest, ReadWithoutResolveShouldAutoResolve)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid;
+    uintptr_t addr;
 
-    Win32Session session(g_pid);
+    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr)); // g_root
+
+    Win32Session session(pid);
     auto& pointer = session.Pointer();
 
     PointerComponent comp;
-    comp.base = g_addr;
-    comp.offsets = { 0x10 };
-    comp.valid = false;  // 故意不调用 Resolve()
+    comp.base = addr;                     // &g_root
+    comp.offsets = { 0x0, 0x10, 0x10, 0x10 }; // 完整链
+    comp.valid = false;                    // 故意不调用 Resolve()
 
     uint32_t value = 0;
     bool ok = pointer.Read(comp, value);
