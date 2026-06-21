@@ -3,6 +3,7 @@
 #include <vector>
 #include "models/ProcessModel.h"
 #include "accessor/ProcessAccessor.h"
+#include "session/SessionTypes.h"   // 需要 ProcessBasicInfo / ProcessInfo
 
 namespace tracekit::gui {
 
@@ -24,6 +25,11 @@ namespace tracekit::gui {
 
     private:
         std::vector<ProcessModel> processes;
+
+        // 拆分后的辅助函数
+        void fillBasicInfo(const std::vector<ProcessBasicInfo>& basics);
+        void updateDetails(const std::vector<ProcessBasicInfo>& basics);
+        void applyDetail(int row, const ProcessInfo& info);
     };
 
 } // namespace tracekit::gui

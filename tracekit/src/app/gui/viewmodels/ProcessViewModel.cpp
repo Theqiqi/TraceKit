@@ -1,5 +1,7 @@
 #include "ProcessViewModel.h"
 #include "session/SessionTypes.h"
+#include "infra/LogService.h"
+
 #include <QtConcurrent>   // 用于后台任务
 #include <QFuture>
 #include <QFutureWatcher>
@@ -58,66 +60,74 @@ namespace tracekit::gui {
         beginResetModel();
         processes.clear();
 
-        // Step 1: 先填充轻量信息
         tracekit::Win32Runtime rt;
         auto basics = rt.ListProcessesBasic();
+        fillBasicInfo(basics);
 
+        endResetModel();
+        LOG_INFO(L"Process list basic info loaded, count=" + std::to_wstring(basics.size()));
+
+        // 启动后台任务
+        auto future = QtConcurrent::run([this, basics]() {
+            updateDetails(basics);
+            });
+
+        auto watcher = new QFutureWatcher<void>(this);
+        connect(watcher, &QFutureWatcher<void>::finished, this, [watcher]() {
+            LOG_INFO(L"Process detail refresh completed");
+            watcher->deleteLater();
+            });
+        watcher->setFuture(future);
+    }
+
+    void ProcessViewModel::fillBasicInfo(const std::vector<ProcessBasicInfo>& basics) {
         for (const auto& basic : basics) {
             ProcessModel model;
             model.pid = basic.pid;
             model.name = QString::fromStdWString(basic.name);
             model.parentPid = basic.parentPid;
             model.threadCount = basic.threadCount;
-            // 其他字段先置零/空
             model.memory = 0;
             model.cpu = 0.0;
             model.priority = 0;
             model.path.clear();
-
             processes.emplace_back(std::move(model));
         }
-
-        endResetModel();
-
-        // Step 2: 后台线程逐步补全详细信息
-        auto future = QtConcurrent::run([this, basics]() {
-            for (int row = 0; row < basics.size(); ++row) {
-                const auto& basic = basics[row];
-                if (basic.pid == 0) continue;
-
-                tracekit::Win32Session session(basic.pid);
-                auto& procAccessor = session.Ctx().Process();
-
-                ProcessInfo info;
-                info.pid = basic.pid;
-
-                if (procAccessor.Query(info)) {
-                    // 更新 processes[row]
-                    processes[row].memory = info.memory;
-                    processes[row].cpu = info.cpu;
-                    processes[row].priority = info.priority;
-                    processes[row].path = QString::fromStdWString(info.path);
-
-                    // 通知 UI 这一行更新
-                    QModelIndex topLeft = index(row, 0);
-                    QModelIndex bottomRight = index(row, columnCount() - 1);
-                    emit dataChanged(topLeft, bottomRight);
-                }
-            }
-            });
-
-        // 可选：用 QFutureWatcher 监控后台任务完成
-        auto watcher = new QFutureWatcher<void>(this);
-        connect(watcher, &QFutureWatcher<void>::finished, this, [watcher]() {
-            watcher->deleteLater();
-            });
-        watcher->setFuture(future);
     }
 
+    void ProcessViewModel::updateDetails(const std::vector<ProcessBasicInfo>& basics) {
+        for (int row = 0; row < basics.size(); ++row) {
+            const auto& basic = basics[row];
+            if (basic.pid == 0) continue;
 
+            tracekit::Win32Session session(basic.pid);
+            auto& procAccessor = session.Ctx().Process();
 
+            ProcessInfo info;
+            info.pid = basic.pid;
 
+            if (procAccessor.Query(info)) {
+                LOG_INFO(L"Detailed info updated for PID=" + std::to_wstring(info.pid));
+                applyDetail(row, info);
+            }
+            else {
+                LOG_WARN(L"Failed to query detailed info for PID=" + std::to_wstring(basic.pid));
+            }
+        }
+    }
 
+    void ProcessViewModel::applyDetail(int row, const ProcessInfo& info) {
+        processes[row].memory = info.memory;
+        processes[row].cpu = info.cpu;
+        processes[row].priority = info.priority;
+        processes[row].path = QString::fromStdWString(info.path);
+
+        QMetaObject::invokeMethod(this, [this, row]() {
+            QModelIndex topLeft = index(row, 0);
+            QModelIndex bottomRight = index(row, columnCount() - 1);
+            emit dataChanged(topLeft, bottomRight);
+            }, Qt::QueuedConnection);
+    }
 
 
 } // namespace tracekit::gui

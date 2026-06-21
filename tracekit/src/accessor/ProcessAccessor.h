@@ -1,23 +1,12 @@
 #pragma once
 #include <string>
 #include <vector>
-#include <iostream> 
 
 #include "component/ProcessInfo.h"
 
 
 namespace tracekit {
-    inline void PrintProcessInfo(const ProcessInfo& info) {
-        std::wcout << L"[PID=" << info.pid
-            << L"] Name=" << info.name
-            << L" PPID=" << info.parentPid
-            << L" Threads=" << info.threadCount
-            << L" Mem=" << info.memory
-            << L" CPU=" << info.cpu
-            << L" Pri=" << info.priority
-            << L" Path=" << info.path
-            << std::endl;
-    }
+   
     template<class Runtime>
     class ProcessAccessor {
     public:

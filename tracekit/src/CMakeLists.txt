@@ -14,6 +14,7 @@ add_library(tracekitcore
     backend/Win32Runtime/Win32Runtime.cpp
     service/HexService.cpp
     service/PointerService.cpp
+    infra/LogService.cpp
 )
 
 target_include_directories(tracekitcore PUBLIC
