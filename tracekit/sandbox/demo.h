@@ -12,12 +12,12 @@ namespace tracekit {
     inline void RunDemo()
     {
         constexpr const wchar_t* kProcessName = L"TestTarget.exe";
-        constexpr const wchar_t* kModuleName = L"TestTarget.exe";
 
         // 从 target 输出抄来的
         constexpr uintptr_t kNode1RVA = 0xE038; // g_node1
         constexpr uintptr_t kOffsetNext = 0x10;   // offsetof(Node, next)
 
+        // 查 PID
         DWORD pid = Win32Runtime::FindPidByName(kProcessName);
         if (!pid) {
             std::wcout << L"无法找到进程: " << kProcessName << L"\n";
@@ -25,15 +25,17 @@ namespace tracekit {
         }
 
         Win32Session session(pid);
-        auto& mod = session.Ctx().Module();
 
-        uintptr_t base = mod.GetModuleBase(kModuleName);
-        if (!base) {
+        // 查主模块基址
+        auto& modules = session.Module();
+        ModuleInfo main = modules.GetMainModule();
+        if (!main.base) {
             std::cout << "无法找到模块基址\n";
             return;
         }
 
-        uintptr_t addr = base + kNode1RVA; // &g_node1
+        // g_node1 的地址
+        uintptr_t addr = main.base + kNode1RVA;
 
         PointerComponent comp;
         comp.base = addr;
