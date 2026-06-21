@@ -17,8 +17,8 @@ TEST(PointerServiceTest, BasicTwoOffsets)
     auto chain = PointerService::ComputeAddressChain(comp);
 
     ASSERT_EQ(chain.size(), 2);
-    EXPECT_EQ(chain[0], 0x1010);
-    EXPECT_EQ(chain[1], 0x1030);
+    EXPECT_EQ(chain[0], 0x1000 + 0x10);
+    EXPECT_EQ(chain[1], 0x1000 + 0x10 + 0x20); // 累加逻辑
 }
 
 // -----------------------------
@@ -47,7 +47,7 @@ TEST(PointerServiceTest, SingleOffset)
     auto chain = PointerService::ComputeAddressChain(comp);
 
     ASSERT_EQ(chain.size(), 1);
-    EXPECT_EQ(chain[0], 0x3088);
+    EXPECT_EQ(chain[0], 0x3000 + 0x88);
 }
 
 // -----------------------------
@@ -63,8 +63,8 @@ TEST(PointerServiceTest, MultipleOffsets)
 
     ASSERT_EQ(chain.size(), 3);
     EXPECT_EQ(chain[0], 0x5000 + 0x8);
-    EXPECT_EQ(chain[1], 0x5000 + 0x18);
-    EXPECT_EQ(chain[2], 0x5000 + 0x30);
+    EXPECT_EQ(chain[1], 0x5000 + 0x8 + 0x18);       // 累加
+    EXPECT_EQ(chain[2], 0x5000 + 0x8 + 0x18 + 0x30); // 累加
 }
 
 // -----------------------------
@@ -79,6 +79,6 @@ TEST(PointerServiceTest, LargeAddressAndOffsets)
     auto chain = PointerService::ComputeAddressChain(comp);
 
     ASSERT_EQ(chain.size(), 2);
-    EXPECT_EQ(chain[0], 0xFFFFFFFF00000100ULL);
-    EXPECT_EQ(chain[1], 0xFFFFFFFF00000200ULL);
+    EXPECT_EQ(chain[0], 0xFFFFFFFF00000000ULL + 0x100);
+    EXPECT_EQ(chain[1], 0xFFFFFFFF00000000ULL + 0x100 + 0x200); // 累加
 }

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <windows.h>
 #include <iostream>
 #include <iomanip>
 
@@ -14,25 +15,7 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-
-    // 参数化版本：传入 offset，返回 pid 和最终地址
-    bool ResolveTarget(uintptr_t offset, DWORD& pidOut, uintptr_t& addrOut)
-    {
-        DWORD pid = Win32Runtime::FindPidByName(kTargetName);
-        if (!pid)
-            return false;
-
-        Win32Session session(pid);
-        auto& mod = session.Ctx().Module();
-
-        uintptr_t base = mod.GetModuleBase(kTargetName);
-        if (!base)
-            return false;
-
-        pidOut = pid;
-        addrOut = base + offset;
-        return true;
-    }
+    constexpr uintptr_t       kValueOffset = 0xE000; // g_value 的 RVA
 }
 
 // ============================================================================
@@ -44,11 +27,13 @@ namespace {
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
 {
-    DWORD pid;
-    uintptr_t addr;
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
 
-    // 使用可写全局变量的 RVA，例如 g_value = 0xE000
-    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
+    Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kValueOffset;
 
     Win32Session session1(pid);
     Win32Session session2(pid);
@@ -62,9 +47,7 @@ TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
 
     EXPECT_TRUE(ok1);
     EXPECT_TRUE(ok2);
-
-    if (ok1 && ok2)
-        EXPECT_EQ(v1, v2);
+    if (ok1 && ok2) EXPECT_EQ(v1, v2);
 }
 
 // -----------------------------
@@ -72,9 +55,13 @@ TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
 {
-    DWORD pid;
-    uintptr_t addr;
-    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
+
+    Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kValueOffset;
 
     Win32Session session1(pid);
     Win32Session session2(pid);
@@ -86,11 +73,8 @@ TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
     ASSERT_TRUE(mem1.Read(addr, original));
 
     uint32_t testVal1 = 0xAAAAAAAA;
-
-    // session1 写
     EXPECT_TRUE(mem1.Write(addr, testVal1));
 
-    // session2 读
     uint32_t readByS2 = 0;
     EXPECT_TRUE(mem2.Read(addr, readByS2));
     EXPECT_EQ(readByS2, testVal1);
@@ -104,19 +88,21 @@ TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems)
 {
-    DWORD pid;
-    uintptr_t addr;
-    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
+
+    Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kValueOffset;
 
     Win32Session session1(pid);
     Win32Session session2(pid);
 
-    // session1 → Memory
     auto& mem = session1.Ctx().Memory();
     uint32_t value = 0;
     EXPECT_TRUE(mem.Read(addr, value));
 
-    // session2 → Hex
     auto& hex = session2.Hex();
     HexComponent comp;
     comp.address = addr;
@@ -131,9 +117,13 @@ TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems)
 // -----------------------------
 TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem)
 {
-    DWORD pid;
-    uintptr_t addr;
-    ASSERT_TRUE(ResolveTarget(0xE000, pid, addr));
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
+
+    Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kValueOffset;
 
     Win32Session session1(pid);
     Win32Session session2(pid);
@@ -153,11 +143,8 @@ TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem)
 
     EXPECT_TRUE(ok1);
     EXPECT_TRUE(ok2);
-
-    if (ok1 && ok2)
-        EXPECT_EQ(v1, v2);
+    if (ok1 && ok2) EXPECT_EQ(v1, v2);
 }
-
 
 
 // ============================================================================

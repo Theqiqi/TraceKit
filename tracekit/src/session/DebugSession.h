@@ -11,6 +11,7 @@
 
 #include "system/PointerSystem.h"
 #include "system/HexSystem.h"
+#include "system/ModuleSystem.h"
 
 namespace tracekit {
 
@@ -26,7 +27,8 @@ namespace tracekit {
             module_(runtime_),
             page_(runtime_),
             pointerSystem_(ctx_),
-            hexSystem_(ctx_)
+            hexSystem_(ctx_),
+            moduleSystem_(ctx_)
         {
             runtime_.Initialize(pid);
 
@@ -43,7 +45,8 @@ namespace tracekit {
         Context& Ctx() { return ctx_; }
 
         PointerSystem<Runtime>& Pointer() { return pointerSystem_; }
-        HexSystem<Runtime>& Hex() { return hexSystem_; }
+        HexSystem<Runtime>& Hex()     { return hexSystem_; }
+        ModuleSystem<Runtime>& Module() { return moduleSystem_; }
 
     private:
         Runtime runtime_;
@@ -57,6 +60,7 @@ namespace tracekit {
 
         PointerSystem<Runtime> pointerSystem_;
         HexSystem<Runtime>     hexSystem_;
+        ModuleSystem<Runtime>  moduleSystem_;
     };
 
 } // namespace tracekit

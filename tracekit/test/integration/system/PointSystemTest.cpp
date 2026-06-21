@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <windows.h>
 #include <iostream>
 #include <iomanip>
 
@@ -11,23 +12,7 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-
-    // 传入 offset，返回 pid 和地址
-    bool ResolveTarget(uintptr_t offset, DWORD& pidOut, uintptr_t& addrOut)
-    {
-        DWORD pid = Win32Runtime::FindPidByName(kTargetName);
-        if (!pid) return false;
-
-        Win32Session session(pid);
-        auto& mod = session.Ctx().Module();
-
-        uintptr_t base = mod.GetModuleBase(kTargetName);
-        if (!base) return false;
-
-        pidOut = pid;
-        addrOut = base + offset;
-        return true;
-    }
+    constexpr uintptr_t       kRootOffset = 0xE050; // g_root 的 RVA
 }
 
 // ============================================================================
@@ -39,13 +24,14 @@ namespace {
 // -----------------------------
 TEST(PointerSystemTest, ResolveAndReadU32)
 {
-    DWORD pid;
-    uintptr_t addr;
-
-    // g_root 的 RVA = 0xE050
-    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr));
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
     Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kRootOffset;
+
     auto& pointer = session.Pointer();
 
     PointerComponent comp;
@@ -69,11 +55,8 @@ TEST(PointerSystemTest, ResolveAndReadU32)
 // -----------------------------
 TEST(PointerSystemTest, ResolveInvalidPointer)
 {
-    DWORD pid;
-    uintptr_t addr;
-
-    // 仍然需要一个有效 pid
-    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr));
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
     auto& pointer = session.Pointer();
@@ -93,12 +76,14 @@ TEST(PointerSystemTest, ResolveInvalidPointer)
 // -----------------------------
 TEST(PointerSystemTest, ReadWithoutResolveShouldAutoResolve)
 {
-    DWORD pid;
-    uintptr_t addr;
-
-    ASSERT_TRUE(ResolveTarget(0xE050, pid, addr)); // g_root
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kRootOffset;
+
     auto& pointer = session.Pointer();
 
     PointerComponent comp;

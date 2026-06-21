@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <windows.h>
 #include <iostream>
 #include <iomanip>
 
@@ -11,35 +12,7 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-    constexpr uintptr_t kTargetOffset = 0x190;   // 相对模块基址的偏移
-
-    DWORD     g_pid = 0;
-    uintptr_t g_addr = 0;
-
-    bool ResolveTarget()
-    {
-        if (g_pid != 0 && g_addr != 0)
-            return true;
-
-        // 1) 查 PID
-        DWORD pid = Win32Runtime::FindPidByName(kTargetName);
-        if (!pid)
-            return false;
-
-        g_pid = pid;
-
-        // 2) 查模块基址
-        Win32Session session(pid);
-        auto& mod = session.Ctx().Module();
-
-        uintptr_t base = mod.GetModuleBase(kTargetName);
-        if (!base)
-            return false;
-
-        // 3) 计算最终地址
-        g_addr = base + kTargetOffset;
-        return true;
-    }
+    constexpr uintptr_t       kTargetOffset = 0x190;   // 相对模块基址的偏移
 }
 
 // ============================================================================
@@ -48,13 +21,18 @@ namespace {
 
 TEST(HexSystemTest, Read256Bytes)
 {
-    ASSERT_TRUE(ResolveTarget()) << "无法解析目标进程，请确认 TestTarget.exe 已运行";
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
-    Win32Session session(g_pid);
+    Win32Session session(pid);
+    auto& modules = session.Module();
+    ModuleInfo main = modules.GetMainModule();
+    uintptr_t addr = main.base + kTargetOffset;
+
     auto& hex = session.Hex();
 
     HexComponent comp;
-    comp.address = g_addr;
+    comp.address = addr;
     comp.count = 256;
 
     bool ok = hex.Read(comp);
@@ -82,9 +60,10 @@ TEST(HexSystemTest, Read256Bytes)
 
 TEST(HexSystemTest, ReadInvalidAddress)
 {
-    ASSERT_TRUE(ResolveTarget());
+    DWORD pid = Win32Runtime::FindPidByName(kTargetName);
+    ASSERT_NE(pid, 0u);
 
-    Win32Session session(g_pid);
+    Win32Session session(pid);
     auto& hex = session.Hex();
 
     HexComponent comp;
