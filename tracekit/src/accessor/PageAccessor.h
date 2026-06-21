@@ -20,12 +20,12 @@ public:
     }
 
     // 查询保护属性
-    bool QueryProtection(uintptr_t addr, DWORD& protectOut) {
+    bool QueryProtection(uintptr_t addr, std::uint32_t& protectOut) {
         return runtime_.QueryProtection(addr, protectOut);
     }
 
     // 修改保护属性（如果 Runtime 支持）
-    bool SetProtection(uintptr_t addr, size_t size, DWORD newProtect, DWORD& oldProtect) {
+    bool SetProtection(uintptr_t addr, size_t size, std::uint32_t newProtect, std::uint32_t& oldProtect) {
         return runtime_.SetProtection(addr, size, newProtect, oldProtect);
     }
 

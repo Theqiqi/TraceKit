@@ -20,7 +20,7 @@ namespace tracekit {
     public:
         using Context = SessionContext<Runtime>;
 
-        explicit DebugSession(DWORD pid)
+        explicit DebugSession(std::uint32_t pid)
             : runtime_(),
             mem_(runtime_),
             process_(runtime_),

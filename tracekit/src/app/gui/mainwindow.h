@@ -13,7 +13,7 @@ public:
     ~MainWindow();
 
 private:
- 
+    QTabWidget* tabs;
 };
 
 } // namespace tracekit

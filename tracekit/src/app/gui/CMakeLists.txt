@@ -2,11 +2,13 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui)
 
 add_executable(TraceKit
     main.cpp
     mainwindow.cpp
+    viewmodels/ProcessViewModel.cpp
+    pages/ProcessPage.cpp
 )
 
 target_include_directories(TraceKit PRIVATE
@@ -16,5 +18,7 @@ target_include_directories(TraceKit PRIVATE
 
 target_link_libraries(TraceKit PRIVATE
     Qt6::Widgets
+    Qt6::Core
+    Qt6::Gui
     tracekitcore
 )

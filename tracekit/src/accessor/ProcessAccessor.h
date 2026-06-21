@@ -15,8 +15,8 @@ namespace tracekit {
         {
         }
 
-        // 根据进程名查 PID（Win32Runtime::FindPidByName 是静态函数）
-        DWORD FindPidByName(const std::wstring& name) {
+        // 根据进程名查 PID（Win32Runtime::FindPidByName 是静态函数//
+        std::uint32_t FindPidByName(const std::wstring& name) {
             return Runtime::FindPidByName(name);
         }
 
