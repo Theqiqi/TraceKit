@@ -2,7 +2,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Concurrent)
 
 add_executable(TraceKit
     main.cpp
@@ -21,4 +21,5 @@ target_link_libraries(TraceKit PRIVATE
     Qt6::Core
     Qt6::Gui
     tracekitcore
+    Qt6::Concurrent
 )

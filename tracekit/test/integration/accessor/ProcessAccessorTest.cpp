@@ -20,12 +20,12 @@ TEST(ProcessAccessorTest, FindPidByName)
 }
 
 // ------------------------------------------------------------
-// 2) 测试 ListProcesses
+// 2) 测试 ListProcessesBasic
 // ------------------------------------------------------------
-TEST(ProcessAccessorTest, ListProcesses)
+TEST(ProcessAccessorTest, ListProcessesBasic)
 {
     Win32Runtime rt;
-    auto list = rt.ListProcesses();
+    auto list = rt.ListProcessesBasic();
 
     EXPECT_FALSE(list.empty());
 
@@ -37,7 +37,7 @@ TEST(ProcessAccessorTest, ListProcesses)
         }
     }
 
-    EXPECT_TRUE(found) << "ListProcesses 未找到 " << kTargetProcessName;
+    EXPECT_TRUE(found) << "ListProcessesBasic 未找到 " << kTargetProcessName;
 }
 
 // ------------------------------------------------------------

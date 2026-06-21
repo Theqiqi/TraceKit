@@ -14,7 +14,7 @@ namespace tracekit {
         constexpr const wchar_t* kProcessName = L"TestTarget.exe";
 
         // 从 target 输出抄来的
-        constexpr uintptr_t kNode1RVA = 0xE038; // g_node1
+        constexpr uintptr_t kNode1RVA = 0x6038; // g_node1
         constexpr uintptr_t kOffsetNext = 0x10;   // offsetof(Node, next)
 
         // 查 PID

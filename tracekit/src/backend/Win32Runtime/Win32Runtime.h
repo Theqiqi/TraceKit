@@ -33,7 +33,7 @@ namespace tracekit {
         bool DoWriteSafe(uintptr_t addr, const void* buf, size_t size);
 
         // process enumeration（轻量列表）
-        std::vector<ProcessInfo> ListProcesses() const;
+        std::vector<ProcessBasicInfo> ListProcessesBasic() const;
         static DWORD FindPidByName(const std::wstring& name);
 
         // process atomic info（原子查询，由 ProcessAccessor 组合）

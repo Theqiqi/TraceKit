@@ -12,7 +12,7 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-    constexpr uintptr_t       kRootOffset = 0xE050; // g_root 的 RVA
+    constexpr uintptr_t       kRootOffset = 0x6050; // g_root 的 RVA
 }
 
 // ============================================================================

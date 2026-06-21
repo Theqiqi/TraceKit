@@ -1,5 +1,7 @@
 #include "Win32Runtime.h"
 #include <Psapi.h>   // GetProcessMemoryInfo
+
+
 #pragma comment(lib, "Psapi.lib")
 
 namespace tracekit {
@@ -26,7 +28,6 @@ namespace tracekit {
             pid_ = 0;
             return false;
         }
-
         pid_ = pid;
         return true;
     }
@@ -160,18 +161,21 @@ namespace tracekit {
         return list;
     }
 
-    std::vector<ProcessInfo> Win32Runtime::ListProcesses() const {
-        std::vector<ProcessInfo> out;
+    std::vector<ProcessBasicInfo> Win32Runtime::ListProcessesBasic() const {
+        std::vector<ProcessBasicInfo> out;
         auto raw = EnumProcessesRaw();
 
         for (auto& e : raw) {
-            ProcessInfo info;
+            ProcessBasicInfo info;
             info.pid = e.th32ProcessID;
             info.name = e.szExeFile;
+            info.parentPid = e.th32ParentProcessID;
+            info.threadCount = e.cntThreads;
             out.push_back(info);
         }
         return out;
     }
+
 
     DWORD Win32Runtime::FindPidByName(const std::wstring& name) {
         Win32Runtime rt;
@@ -326,13 +330,20 @@ namespace tracekit {
     bool Win32Runtime::GetProcessPath(DWORD pid, std::wstring& out) const
     {
         if (pid != pid_ || !handle_)
+        {
+
             return false;
+        }
+     
 
         wchar_t buf[MAX_PATH];
         DWORD size = MAX_PATH;
 
         if (!QueryFullProcessImageNameW(handle_, 0, buf, &size))
+        {
+     
             return false;
+        }
 
         out = buf;
         return true;

@@ -1,12 +1,23 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <iostream> 
 
 #include "component/ProcessInfo.h"
 
 
 namespace tracekit {
-
+    inline void PrintProcessInfo(const ProcessInfo& info) {
+        std::wcout << L"[PID=" << info.pid
+            << L"] Name=" << info.name
+            << L" PPID=" << info.parentPid
+            << L" Threads=" << info.threadCount
+            << L" Mem=" << info.memory
+            << L" CPU=" << info.cpu
+            << L" Pri=" << info.priority
+            << L" Path=" << info.path
+            << std::endl;
+    }
     template<class Runtime>
     class ProcessAccessor {
     public:
@@ -21,8 +32,8 @@ namespace tracekit {
         }
 
         // 列出所有进程（轻量：pid + name）
-        std::vector<ProcessInfo> ListProcesses() {
-            return runtime_.ListProcesses();
+        std::vector<ProcessBasicInfo> ListProcessesBasic() {
+            return runtime_.ListProcessesBasic();
         }
 
         // 查询单个进程的完整信息（组合 Runtime 的原子接口）
