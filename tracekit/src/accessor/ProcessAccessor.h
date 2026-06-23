@@ -69,6 +69,12 @@ namespace tracekit {
             else
                 out.path.clear();
 
+            // 图标（平台相关原始像素，由 Runtime 提取，GUI 层负责转换）
+            if (!out.path.empty())
+                out.iconData = runtime_.GetProcessIconData(out.path, out.iconWidth, out.iconHeight);
+            else
+                out.iconData.clear();
+
             return true;
         }
 

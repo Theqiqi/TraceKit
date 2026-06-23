@@ -6,7 +6,8 @@
 #include <QThreadPool>
 #include <QHash>
 #include <QSet>
-#include <windows.h>
+#include <QImage>
+#include <QPixmap>
 
 namespace tracekit::gui {
 
@@ -60,6 +61,11 @@ namespace tracekit::gui {
             case 7: return proc.priority;
             default: return {};
             }
+        }
+
+        // DecorationRole：Name 列返回图标
+        if (role == Qt::DecorationRole && index.column() == 0) {
+            return proc.icon;
         }
 
         if (role != Qt::DisplayRole) return {};
@@ -196,19 +202,20 @@ namespace tracekit::gui {
                 info.pid = b.pid;
 
                 if (procAccessor.Query(info)) {
+                    auto path = QString::fromStdWString(info.path);
+                    auto icon = iconDataToPixmap(info.iconData, info.iconWidth, info.iconHeight);
                     emit detailReady(info.pid, info.memory, info.cpu, info.priority,
-                                     QString::fromStdWString(info.path));
+                                     path, icon);
                 } else {
-                    // Query 失败也发信号，UI 至少显示 "N/A" 标记
                     LOG_WARN(L"Failed to query detail for PID=" + std::to_wstring(b.pid));
-                    emit detailReady(b.pid, 0, 0.0, 0, QStringLiteral("N/A"));
+                    emit detailReady(b.pid, 0, 0.0, 0, QStringLiteral("N/A"), QPixmap());
                 }
             });
         }
     }
 
     void ProcessViewModel::applyDetail(uint32_t pid, size_t memory, double cpu,
-                                        uint32_t priority, const QString& path) {
+                                        uint32_t priority, const QString& path, QPixmap icon) {
         // 在主线程根据 PID 查找行号
         // 注意：可能收到上一轮 refresh 残留的 detailReady 信号，
         // 此时 processes 已被新 refresh 重建——PID 查找能安全处理此情况
@@ -230,10 +237,26 @@ namespace tracekit::gui {
         processes[foundRow].cpu = cpu;
         processes[foundRow].priority = priority;
         processes[foundRow].path = path;
+        if (!icon.isNull()) {
+            processes[foundRow].icon = icon;
+        }
 
         QModelIndex topLeft = index(foundRow, 0);
         QModelIndex bottomRight = index(foundRow, columnCount() - 1);
         emit dataChanged(topLeft, bottomRight);
+    }
+
+
+    QPixmap ProcessViewModel::iconDataToPixmap(const std::vector<uint8_t>& data,
+                                                int width, int height)
+    {
+        if (data.empty() || width <= 0 || height <= 0)
+            return QPixmap();
+
+        // Windows 32-bit DIB 是 BGRA 字节序，与 QImage::Format_ARGB32
+        // 在小端平台上内存布局一致，无需交换通道。
+        QImage img(data.data(), width, height, QImage::Format_ARGB32);
+        return QPixmap::fromImage(img.copy());
     }
 
 

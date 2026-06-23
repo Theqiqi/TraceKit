@@ -3,6 +3,7 @@
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QAbstractItemView>
+#include <QPainter>
 
 namespace tracekit::gui {
 
@@ -18,11 +19,43 @@ namespace tracekit::gui {
 
             // 表格内强制尾部截断（而非 Qt 默认的中间截断）
             option->textElideMode = Qt::ElideRight;
+        }
 
-            // Name 列前加信息图标
+        void paint(QPainter* painter, const QStyleOptionViewItem& option,
+                   const QModelIndex& index) const override
+        {
             if (index.column() == 0) {
-                option->text = QStringLiteral("\U0001F6C8  %1").arg(option->text);
+                QStyleOptionViewItem opt(option);
+                initStyleOption(&opt, index);
+
+                painter->save();
+
+                // 获取图标
+                QPixmap icon = index.data(Qt::DecorationRole).value<QPixmap>();
+                int iconSize = opt.fontMetrics.height();
+
+                QRect iconRect = option.rect;
+                iconRect.setWidth(iconSize);
+                iconRect.setHeight(iconSize);
+                iconRect.moveTop(option.rect.top() + (option.rect.height() - iconSize) / 2);
+                iconRect.moveLeft(option.rect.left() + 4);
+
+                // 绘制图标
+                if (!icon.isNull()) {
+                    painter->drawPixmap(iconRect, icon);
+                }
+
+                // 绘制文字（手动 elide，QPainter::drawText 不处理省略号）
+                QRect textRect = option.rect;
+                textRect.setLeft(option.rect.left() + iconSize + 8);
+                QString elided = opt.fontMetrics.elidedText(opt.text, Qt::ElideRight, textRect.width());
+                painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, elided);
+
+                painter->restore();
+                return;
             }
+
+            QStyledItemDelegate::paint(painter, option, index);
         }
 
         bool helpEvent(QHelpEvent* event, QAbstractItemView* view,

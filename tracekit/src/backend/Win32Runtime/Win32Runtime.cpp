@@ -1,6 +1,6 @@
 #include "Win32Runtime.h"
-#include <Psapi.h>   // GetProcessMemoryInfo
-
+#include <Psapi.h>     // GetProcessMemoryInfo
+#include <shellapi.h>  // ExtractIconExW, SHGetFileInfoW
 
 #pragma comment(lib, "Psapi.lib")
 
@@ -137,6 +137,63 @@ namespace tracekit {
             newProtect,
             &oldProtect
         ) != FALSE;
+    }
+
+    // ------------------------------------------------------------
+    // 图标提取（平台相关，可在后台线程调用）
+    // 返回原始 32-bit BGRA 像素数据，由 GUI 层负责转换为 QPixmap
+    // ------------------------------------------------------------
+    std::vector<uint8_t> Win32Runtime::GetProcessIconData(const std::wstring& exePath,
+                                                            int& outWidth, int& outHeight)
+    {
+        outWidth = 0;
+        outHeight = 0;
+
+        HICON hIcon = nullptr;
+
+        UINT count = ExtractIconExW(exePath.c_str(), 0, &hIcon, nullptr, 1);
+
+        if (count == 0 || hIcon == nullptr) {
+            SHFILEINFOW sfi{};
+            SHGetFileInfoW(exePath.c_str(), FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
+                           SHGFI_ICON | SHGFI_SMALLICON);
+            hIcon = sfi.hIcon;
+        }
+
+        if (!hIcon)
+            return {};
+
+        std::vector<uint8_t> pixels;
+
+        ICONINFO ii{};
+        if (GetIconInfo(hIcon, &ii)) {
+            BITMAP bm{};
+            if (ii.hbmColor && GetObjectW(ii.hbmColor, sizeof(bm), &bm)) {
+                outWidth  = bm.bmWidth;
+                outHeight = bm.bmHeight;
+
+                BITMAPINFOHEADER bih{};
+                bih.biSize        = sizeof(bih);
+                bih.biWidth       = bm.bmWidth;
+                bih.biHeight      = -bm.bmHeight;  // top-down
+                bih.biPlanes      = 1;
+                bih.biBitCount    = 32;
+                bih.biCompression = BI_RGB;
+
+                pixels.resize(outWidth * outHeight * 4);
+
+                HDC hdc = GetDC(nullptr);
+                GetDIBits(hdc, ii.hbmColor, 0, bm.bmHeight, pixels.data(),
+                          reinterpret_cast<BITMAPINFO*>(&bih), DIB_RGB_COLORS);
+                ReleaseDC(nullptr, hdc);
+            }
+
+            if (ii.hbmColor) DeleteObject(ii.hbmColor);
+            if (ii.hbmMask)  DeleteObject(ii.hbmMask);
+        }
+
+        DestroyIcon(hIcon);
+        return pixels;
     }
 
     // -------------------- process --------------------

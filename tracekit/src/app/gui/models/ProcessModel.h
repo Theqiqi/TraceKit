@@ -1,5 +1,6 @@
 #pragma once
 #include <QString>
+#include <QPixmap>
 #include "component/ProcessInfo.h"
 
 namespace tracekit::gui {
@@ -27,6 +28,7 @@ namespace tracekit::gui {
         uint32_t threadCount;
         QString  path;
         uint32_t priority;
+        QPixmap  icon;  // cached process icon
     };
 
 
