@@ -55,6 +55,19 @@ namespace tracekit::gui {
                 return;
             }
 
+            // Path 列：温和尾部省略，保留更多前缀（避免 C:... 激进截断）
+            if (index.column() == 6) {
+                QStyleOptionViewItem opt(option);
+                initStyleOption(&opt, index);
+
+                painter->save();
+                QRect textRect = option.rect.adjusted(4, 0, 0, 0);
+                QString elided = elideRightSoft(opt.text, textRect.width(), opt.fontMetrics);
+                painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft, elided);
+                painter->restore();
+                return;
+            }
+
             QStyledItemDelegate::paint(painter, option, index);
         }
 
@@ -98,6 +111,28 @@ namespace tracekit::gui {
                 }
             }
             return result;
+        }
+
+        /// 温和版尾部省略：保留至少 1/3 前缀，避免 Qt 默认激进截断（如 C:...）
+        QString elideRightSoft(const QString& text, int maxWidth,
+                               const QFontMetrics& fm) const
+        {
+            if (fm.horizontalAdvance(text) <= maxWidth)
+                return text;
+
+            static const QString ellipsis = QStringLiteral("...");
+            int ellipsisWidth = fm.horizontalAdvance(ellipsis);
+
+            int targetWidth = maxWidth - ellipsisWidth;
+            if (targetWidth < 20)
+                targetWidth = qMax(10, maxWidth / 2);
+
+            QString prefix = text;
+            while (fm.horizontalAdvance(prefix) > targetWidth && prefix.length() > 1) {
+                prefix.chop(1);
+            }
+
+            return prefix + ellipsis;
         }
     };
 

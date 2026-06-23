@@ -1,5 +1,5 @@
 #include "ProcessPage.h"
-#include "TableStyleHelper.h"
+#include "widgets/TableStyleHelper.h"
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>

@@ -237,8 +237,10 @@ namespace tracekit::gui {
         processes[foundRow].cpu = cpu;
         processes[foundRow].priority = priority;
         processes[foundRow].path = path;
-        if (!icon.isNull()) {
-            processes[foundRow].icon = icon;
+        processes[foundRow].icon = icon;
+        // 图标为 null 时清除记录，允许下次 refresh 重试查询
+        if (icon.isNull()) {
+            m_detailRequested.remove(pid);
         }
 
         QModelIndex topLeft = index(foundRow, 0);

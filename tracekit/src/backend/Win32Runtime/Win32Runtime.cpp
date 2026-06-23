@@ -154,9 +154,10 @@ namespace tracekit {
         UINT count = ExtractIconExW(exePath.c_str(), 0, &hIcon, nullptr, 1);
 
         if (count == 0 || hIcon == nullptr) {
+            // 回退：.exe 扩展名 → 系统默认程序图标（兼容 DPI 缩放，不会返回空）
             SHFILEINFOW sfi{};
-            SHGetFileInfoW(exePath.c_str(), FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
-                           SHGFI_ICON | SHGFI_SMALLICON);
+            SHGetFileInfoW(L".exe", FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
+                           SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
             hIcon = sfi.hIcon;
         }
 
