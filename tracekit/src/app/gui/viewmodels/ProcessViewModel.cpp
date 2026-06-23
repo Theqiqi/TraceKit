@@ -29,7 +29,7 @@ namespace tracekit::gui {
     }
 
     int ProcessViewModel::columnCount(const QModelIndex&) const {
-        return 8; // PID, PPID, Name, Memory, CPU, Priority, Path, ThreadCount
+        return 8; // Name, PID, PPID, CPU, Memory, Threads, Path, Priority
     }
 
     QVariant ProcessViewModel::data(const QModelIndex& index, int role) const {
@@ -37,14 +37,14 @@ namespace tracekit::gui {
 
         const auto& proc = processes[index.row()];
         switch (index.column()) {
-        case 0: return proc.pid;
-        case 1: return proc.parentPid;
-        case 2: return proc.name;
-        case 3: return static_cast<qulonglong>(proc.memory); // size_t → QVariant
-        case 4: return proc.cpu;
-        case 5: return proc.priority;
-        case 6: return proc.path;   // Path 倒数第二列
-        case 7: return proc.threadCount;
+        case 0: return proc.name;
+        case 1: return proc.pid;
+        case 2: return proc.parentPid;
+        case 3: return proc.cpu;
+        case 4: return static_cast<qulonglong>(proc.memory);
+        case 5: return proc.threadCount;
+        case 6: return proc.path;
+        case 7: return proc.priority;
         default: return {};
         }
     }
@@ -52,14 +52,14 @@ namespace tracekit::gui {
     QVariant ProcessViewModel::headerData(int section, Qt::Orientation orientation, int role) const {
         if (orientation == Qt::Horizontal && role == Qt::DisplayRole) {
             switch (section) {
-            case 0: return "PID";
-            case 1: return "PPID";
-            case 2: return "Name";
-            case 3: return "Memory";
-            case 4: return "CPU";
-            case 5: return "Priority";
+            case 0: return "Name";
+            case 1: return "PID";
+            case 2: return "PPID";
+            case 3: return "CPU";
+            case 4: return "Memory";
+            case 5: return "Threads";
             case 6: return "Path";
-            case 7: return "Threads";
+            case 7: return "Priority";
             }
         }
         return {};
@@ -137,12 +137,12 @@ namespace tracekit::gui {
         for (const auto& b : basics) {
             if (!oldIndex.contains(b.pid)) {
                 ProcessModel m;
-                m.pid = b.pid;
                 m.name = QString::fromStdWString(b.name);
+                m.pid = b.pid;
                 m.parentPid = b.parentPid;
-                m.threadCount = b.threadCount;
-                m.memory = 0;
                 m.cpu = 0.0;
+                m.memory = 0;
+                m.threadCount = b.threadCount;
                 m.priority = 0;
 
                 int row = static_cast<int>(processes.size());

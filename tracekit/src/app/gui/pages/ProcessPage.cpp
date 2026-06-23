@@ -48,14 +48,14 @@ namespace tracekit::gui {
 
         filterColumnCombo = new QComboBox(toolbar);
         filterColumnCombo->addItem("AllColumns", -1);
-        filterColumnCombo->addItem("Name", 2);
-        filterColumnCombo->addItem("PID", 0);
-        filterColumnCombo->addItem("PPID", 1);
-        filterColumnCombo->addItem("Memory", 3);
-        filterColumnCombo->addItem("CPU", 4);
-        filterColumnCombo->addItem("Priority", 5);
+        filterColumnCombo->addItem("Name", 0);
+        filterColumnCombo->addItem("PID", 1);
+        filterColumnCombo->addItem("PPID", 2);
+        filterColumnCombo->addItem("CPU", 3);
+        filterColumnCombo->addItem("Memory", 4);
+        filterColumnCombo->addItem("Threads", 5);
         filterColumnCombo->addItem("Path", 6);
-        filterColumnCombo->addItem("Threads", 7);
+        filterColumnCombo->addItem("Priority", 7);
         filterColumnCombo->setCurrentIndex(0); // Default: AllColumns
 
         filterEdit = new QLineEdit(toolbar);
@@ -72,7 +72,7 @@ namespace tracekit::gui {
         refreshCombo->addItem("1s", 1000);
         refreshCombo->addItem("5s", 5000);
         refreshCombo->addItem("10s", 10000);
-        refreshCombo->setCurrentIndex(3); // Default: 0.2s
+        refreshCombo->setCurrentIndex(5); // Default: 1s
 
         refreshTimer = new QTimer(this);
 
@@ -107,7 +107,7 @@ namespace tracekit::gui {
         connect(refreshTimer, &QTimer::timeout,
                 viewModel, &ProcessViewModel::refresh);
 
-        refreshTimer->start(200); // Default: 0.2s
+        refreshTimer->start(1000); // Default: 1s
 }
 
 } // namespace tracekit::gui
