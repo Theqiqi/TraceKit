@@ -2,15 +2,20 @@
 #include "session/SessionTypes.h"
 #include "infra/LogService.h"
 
-#include <QtConcurrent>   // 用于后台任务
-#include <QFuture>
-#include <QFutureWatcher>
+#include <QtConcurrent>
+#include <QThreadPool>
+#include <QHash>
+#include <QSet>
+#include <windows.h>
 
 namespace tracekit::gui {
 
     ProcessViewModel::ProcessViewModel(QObject* parent)
         : QAbstractTableModel(parent)
     {
+        // 限制并发线程数，防止线程风暴拖慢系统
+        QThreadPool::globalInstance()->setMaxThreadCount(8);
+
         // 后台线程通过信号将详情传回主线程
         connect(this, &ProcessViewModel::detailReady,
                 this, &ProcessViewModel::applyDetail,
@@ -62,71 +67,116 @@ namespace tracekit::gui {
 
 
     void ProcessViewModel::refresh() {
-        // 防止并发刷新：上一次后台任务未完成时跳过
+        // 防止并发刷新
         if (m_refreshing) {
             LOG_INFO(L"Process refresh skipped - previous refresh still in progress");
             return;
         }
         m_refreshing = true;
 
-        beginResetModel();
-        processes.clear();
+        auto t0 = GetTickCount64();
 
         tracekit::Win32Runtime rt;
         auto basics = rt.ListProcessesBasic();
-        fillBasicInfo(basics);
 
-        endResetModel();
-        LOG_INFO(L"Process list basic info loaded, count=" + std::to_wstring(basics.size()));
+        // 增量 diff 更新（不重建 model，不闪烁）
+        applyBasicList(basics);
 
-        // 启动后台任务（basics 按值捕获，线程安全）
-        auto future = QtConcurrent::run([this, basics]() {
-            updateDetails(basics);
-            });
+        // 异步查询详情（每个进程一个后台任务，并行执行）
+        updateDetails(basics);
 
-        auto watcher = new QFutureWatcher<void>(this);
-        connect(watcher, &QFutureWatcher<void>::finished, this, [this, watcher]() {
-            m_refreshing = false;
-            LOG_INFO(L"Process detail refresh completed");
-            watcher->deleteLater();
-            });
-        watcher->setFuture(future);
+        auto t1 = GetTickCount64();
+        LOG_INFO(L"Process refresh cost=" + std::to_wstring(t1 - t0)
+                 + L" ms, count=" + std::to_wstring(basics.size()));
+
+        m_refreshing = false;
     }
 
-    void ProcessViewModel::fillBasicInfo(const std::vector<ProcessBasicInfo>& basics) {
-        for (const auto& basic : basics) {
-            ProcessModel model;
-            model.pid = basic.pid;
-            model.name = QString::fromStdWString(basic.name);
-            model.parentPid = basic.parentPid;
-            model.threadCount = basic.threadCount;
-            model.memory = 0;
-            model.cpu = 0.0;
-            model.priority = 0;
-            model.path.clear();
-            processes.emplace_back(std::move(model));
+    void ProcessViewModel::applyBasicList(const std::vector<ProcessBasicInfo>& basics) {
+        // 1. 构建 PID → row 映射（当前列表）
+        QHash<uint32_t, int> oldIndex;
+        for (int i = 0; i < static_cast<int>(processes.size()); ++i)
+            oldIndex[processes[i].pid] = i;
+
+        // 2. 新 PID 集合
+        QSet<uint32_t> newPids;
+        for (const auto& b : basics)
+            newPids.insert(b.pid);
+
+        // 3. 更新仍存在的进程的基本信息（threadCount / name 等）
+        // 必须在删除之前执行，否则 oldIndex 中的行号会失效
+        for (const auto& b : basics) {
+            auto it = oldIndex.find(b.pid);
+            if (it != oldIndex.end()) {
+                int row = it.value();
+                auto& proc = processes[row];
+                bool changed = false;
+                auto newName = QString::fromStdWString(b.name);
+                if (proc.name != newName) { proc.name = std::move(newName); changed = true; }
+                if (proc.parentPid != b.parentPid) { proc.parentPid = b.parentPid; changed = true; }
+                if (proc.threadCount != b.threadCount) { proc.threadCount = b.threadCount; changed = true; }
+                if (changed) {
+                    QModelIndex tl = index(row, 0);
+                    QModelIndex br = index(row, columnCount() - 1);
+                    emit dataChanged(tl, br);
+                }
+            }
+        }
+
+        // 4. 删除已退出的进程（倒序，避免索引偏移）
+        for (int row = static_cast<int>(processes.size()) - 1; row >= 0; --row) {
+            if (!newPids.contains(processes[row].pid)) {
+                m_detailRequested.remove(processes[row].pid); // 释放 PID 槽位，允许回收后重新查询
+                beginRemoveRows(QModelIndex(), row, row);
+                processes.erase(processes.begin() + row);
+                endRemoveRows();
+            }
+        }
+
+        // 5. 添加新进程
+        for (const auto& b : basics) {
+            if (!oldIndex.contains(b.pid)) {
+                ProcessModel m;
+                m.pid = b.pid;
+                m.name = QString::fromStdWString(b.name);
+                m.parentPid = b.parentPid;
+                m.threadCount = b.threadCount;
+                m.memory = 0;
+                m.cpu = 0.0;
+                m.priority = 0;
+
+                int row = static_cast<int>(processes.size());
+                beginInsertRows(QModelIndex(), row, row);
+                processes.push_back(std::move(m));
+                endInsertRows();
+            }
         }
     }
 
     void ProcessViewModel::updateDetails(const std::vector<ProcessBasicInfo>& basics) {
-        for (const auto& basic : basics) {
-            if (basic.pid == 0) continue;
+        for (const auto& b : basics) {
+            if (b.pid == 0) continue;
+            if (m_detailRequested.contains(b.pid)) continue; // 已查过一次，不重复排任务
 
-            tracekit::Win32Session session(basic.pid);
-            auto& procAccessor = session.Ctx().Process();
+            m_detailRequested.insert(b.pid);
 
-            ProcessInfo info;
-            info.pid = basic.pid;
+            // 每个进程一个独立后台任务，使用固定线程池（最多 8 并发）
+            QtConcurrent::run(QThreadPool::globalInstance(), [this, b]() {
+                tracekit::Win32Session session(b.pid);
+                auto& procAccessor = session.Ctx().Process();
 
-            if (procAccessor.Query(info)) {
-                LOG_INFO(L"Detailed info updated for PID=" + std::to_wstring(info.pid));
-                // 通过信号将数据传回主线程，不直接访问 processes
-                emit detailReady(info.pid, info.memory, info.cpu, info.priority,
-                                 QString::fromStdWString(info.path));
-            }
-            else {
-                LOG_WARN(L"Failed to query detailed info for PID=" + std::to_wstring(basic.pid));
-            }
+                ProcessInfo info;
+                info.pid = b.pid;
+
+                if (procAccessor.Query(info)) {
+                    emit detailReady(info.pid, info.memory, info.cpu, info.priority,
+                                     QString::fromStdWString(info.path));
+                } else {
+                    // Query 失败也发信号，UI 至少显示 "N/A" 标记
+                    LOG_WARN(L"Failed to query detail for PID=" + std::to_wstring(b.pid));
+                    emit detailReady(b.pid, 0, 0.0, 0, QStringLiteral("N/A"));
+                }
+            });
         }
     }
 
@@ -144,6 +194,8 @@ namespace tracekit::gui {
         }
         if (foundRow < 0) {
             // 进程可能已被移除（refresh 期间），安全跳过
+            // 同时清理 detailRequested，防止 PID 回收后被永久屏蔽
+            m_detailRequested.remove(pid);
             return;
         }
 

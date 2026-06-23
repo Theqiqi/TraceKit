@@ -34,9 +34,10 @@ namespace tracekit::gui {
     private:
         std::vector<ProcessModel> processes;
         bool m_refreshing = false;  // 防止并发刷新
+        QSet<uint32_t> m_detailRequested;  // 已请求过详情的 PID，避免重复排任务
 
-        // 拆分后的辅助函数
-        void fillBasicInfo(const std::vector<ProcessBasicInfo>& basics);
+        // 增量 diff 刷新（保留排序/选中，不闪烁）
+        void applyBasicList(const std::vector<ProcessBasicInfo>& basics);
         void updateDetails(const std::vector<ProcessBasicInfo>& basics);
     };
 

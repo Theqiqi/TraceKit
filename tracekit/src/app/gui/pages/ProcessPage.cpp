@@ -67,11 +67,12 @@ namespace tracekit::gui {
         refreshCombo->addItem("No Refresh", 0);
         refreshCombo->addItem("0.01s", 10);
         refreshCombo->addItem("0.1s", 100);
+        refreshCombo->addItem("0.2s", 200);
         refreshCombo->addItem("0.5s", 500);
         refreshCombo->addItem("1s", 1000);
         refreshCombo->addItem("5s", 5000);
         refreshCombo->addItem("10s", 10000);
-        refreshCombo->setCurrentIndex(4); // Default: 1s
+        refreshCombo->setCurrentIndex(3); // Default: 0.2s
 
         refreshTimer = new QTimer(this);
 
@@ -101,10 +102,12 @@ namespace tracekit::gui {
                     } else {
                         refreshTimer->start(interval);
                     }
-                });        connect(refreshTimer, &QTimer::timeout,
+                });
+
+        connect(refreshTimer, &QTimer::timeout,
                 viewModel, &ProcessViewModel::refresh);
 
-        refreshTimer->start(1000); // Default: 1s
+        refreshTimer->start(200); // Default: 0.2s
 }
 
 } // namespace tracekit::gui
