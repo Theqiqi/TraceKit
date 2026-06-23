@@ -4,6 +4,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QEvent>
+#include <QClipboard>
+#include <QApplication>
 
 namespace tracekit::gui {
 
@@ -14,6 +16,7 @@ namespace tracekit::gui {
         setupTable();
         setupToolbar();
         setupConnections();
+        setupContextMenu();
 
         auto* layout = new QVBoxLayout(this);
         layout->addWidget(tableView);
@@ -51,6 +54,11 @@ namespace tracekit::gui {
         // 动态行高：根据字体自动适配
         int fontH = tableView->fontMetrics().height();
         tableView->verticalHeader()->setDefaultSectionSize(fontH + 6);
+
+        // 右键菜单
+        tableView->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(tableView, &QTableView::customContextMenuRequested,
+                this, &ProcessPage::onContextMenuRequested);
     }
 
     void ProcessPage::setupToolbar()
@@ -122,6 +130,153 @@ namespace tracekit::gui {
 
         refreshTimer->start(1000); // Default: 1s
 }
+
+    void ProcessPage::setupContextMenu()
+    {
+        contextMenu = new QMenu(this);
+
+        // --- Core Operations ---
+        actKill = contextMenu->addAction("Kill Process");
+        actSuspend = contextMenu->addAction("Suspend Process");
+        actResume = contextMenu->addAction("Resume Process");
+        actRestart = contextMenu->addAction("Restart Process");
+
+        contextMenu->addSeparator();
+
+        // --- Enumerate / Load ---
+        actEnumModules = contextMenu->addAction("Enumerate Modules");
+        actEnumThreads = contextMenu->addAction("Enumerate Threads");
+        actLoadModule = contextMenu->addAction("Load Module...");
+
+        contextMenu->addSeparator();
+
+        // --- Dump Submenu ---
+        dumpMenu = contextMenu->addMenu("Create Dump");
+        actDumpFull = dumpMenu->addAction("Full Dump");
+        actDumpMini = dumpMenu->addAction("Mini Dump");
+        actDumpCustom = dumpMenu->addAction("Custom Dump...");
+
+        contextMenu->addSeparator();
+
+        // --- Copy Submenu ---
+        copyMenu = contextMenu->addMenu("Copy");
+        actCopyName = copyMenu->addAction("Copy Name");
+        actCopyPid = copyMenu->addAction("Copy PID");
+        actCopyPath = copyMenu->addAction("Copy Path");
+        actCopyCmdline = copyMenu->addAction("Copy Command Line");
+
+        contextMenu->addSeparator();
+
+        // --- File Operations ---
+        actOpenLocation = contextMenu->addAction("Open File Location");
+        actProperties = contextMenu->addAction("Properties");
+
+        // === 绑定信号 ===
+        connect(actKill, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit killProcess(pid);
+        });
+        connect(actSuspend, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit suspendProcess(pid);
+        });
+        connect(actResume, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit resumeProcess(pid);
+        });
+        connect(actRestart, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit restartProcess(pid);
+        });
+
+        connect(actEnumModules, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit enumModules(pid);
+        });
+        connect(actEnumThreads, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit enumThreads(pid);
+        });
+        connect(actLoadModule, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit loadModule(pid);
+        });
+
+        connect(actDumpFull, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit createDumpFull(pid);
+        });
+        connect(actDumpMini, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit createDumpMini(pid);
+        });
+        connect(actDumpCustom, &QAction::triggered, this, [this] {
+            int pid = currentPid();
+            if (pid > 0) emit createDumpCustom(pid);
+        });
+
+        connect(actCopyName, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                QApplication::clipboard()->setText(
+                    idx.sibling(idx.row(), 0).data().toString());
+            }
+        });
+        connect(actCopyPid, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                QApplication::clipboard()->setText(
+                    idx.sibling(idx.row(), 1).data().toString());
+            }
+        });
+        connect(actCopyPath, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                QApplication::clipboard()->setText(
+                    idx.sibling(idx.row(), 6).data().toString());
+            }
+        });
+        connect(actCopyCmdline, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                QApplication::clipboard()->setText(
+                    idx.sibling(idx.row(), 6).data().toString());
+            }
+        });
+
+        connect(actOpenLocation, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                emit openFileLocation(
+                    idx.sibling(idx.row(), 6).data().toString());
+            }
+        });
+        connect(actProperties, &QAction::triggered, this, [this] {
+            QModelIndex idx = tableView->currentIndex();
+            if (idx.isValid()) {
+                emit showProperties(
+                    idx.sibling(idx.row(), 6).data().toString());
+            }
+        });
+    }
+
+    void ProcessPage::onContextMenuRequested(const QPoint& pos)
+    {
+        QModelIndex index = tableView->indexAt(pos);
+        if (!index.isValid()) return;
+
+        tableView->selectRow(index.row());
+        contextMenu->exec(tableView->viewport()->mapToGlobal(pos));
+    }
+
+    int ProcessPage::currentPid() const
+    {
+        QModelIndex idx = tableView->currentIndex();
+        if (!idx.isValid()) return -1;
+
+        QModelIndex pidIndex = idx.sibling(idx.row(), 1); // PID = col 1
+        return pidIndex.data().toInt();
+    }
 
     bool ProcessPage::event(QEvent* e)
     {
