@@ -1,4 +1,5 @@
 #include "ProcessPage.h"
+#include "TableStyleHelper.h"
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -37,7 +38,9 @@ namespace tracekit::gui {
         tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
         tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
-        tableView->horizontalHeader()->setStretchLastSection(true);
+
+        // 统一列宽布局（集中管理，便于扩展）
+        TableStyleHelper::applyProcessColumns(tableView);
     }
 
     void ProcessPage::setupToolbar()
