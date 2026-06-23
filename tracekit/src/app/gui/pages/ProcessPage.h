@@ -20,11 +20,11 @@ namespace tracekit::gui {
         explicit ProcessPage(QWidget* parent = nullptr);
 
     signals:
+        void processAttached(int pid);
         void killProcess(int pid);
         void suspendProcess(int pid);
         void resumeProcess(int pid);
         void restartProcess(int pid);
-        void enumModules(int pid);
         void enumThreads(int pid);
         void loadModule(int pid);
         void createDumpFull(int pid);
@@ -42,6 +42,7 @@ namespace tracekit::gui {
         void setupToolbar();
         void setupConnections();
         void setupContextMenu();
+        void onDoubleClicked(const QModelIndex& index);
         void onContextMenuRequested(const QPoint& pos);
         int currentPid() const;
 
@@ -60,7 +61,6 @@ namespace tracekit::gui {
         QAction* actSuspend = nullptr;
         QAction* actResume = nullptr;
         QAction* actRestart = nullptr;
-        QAction* actEnumModules = nullptr;
         QAction* actEnumThreads = nullptr;
         QAction* actLoadModule = nullptr;
         QMenu* dumpMenu = nullptr;

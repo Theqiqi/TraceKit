@@ -8,7 +8,12 @@ add_executable(TraceKit
     main.cpp
     mainwindow.cpp
     viewmodels/ProcessViewModel.cpp
+    viewmodels/ModuleViewModel.cpp
     pages/ProcessPage.cpp
+    pages/DisassemblyPage.cpp
+    pages/ModulePage.cpp
+    pages/HexPage.cpp
+    pages/WatchPage.cpp
 )
 
 target_include_directories(TraceKit PRIVATE

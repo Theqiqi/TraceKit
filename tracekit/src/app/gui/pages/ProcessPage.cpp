@@ -59,6 +59,10 @@ namespace tracekit::gui {
         tableView->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(tableView, &QTableView::customContextMenuRequested,
                 this, &ProcessPage::onContextMenuRequested);
+
+        // 双击附加进程
+        connect(tableView, &QTableView::doubleClicked,
+                this, &ProcessPage::onDoubleClicked);
     }
 
     void ProcessPage::setupToolbar()
@@ -144,7 +148,6 @@ namespace tracekit::gui {
         contextMenu->addSeparator();
 
         // --- Enumerate / Load ---
-        actEnumModules = contextMenu->addAction("Enumerate Modules");
         actEnumThreads = contextMenu->addAction("Enumerate Threads");
         actLoadModule = contextMenu->addAction("Load Module...");
 
@@ -189,10 +192,6 @@ namespace tracekit::gui {
             if (pid > 0) emit restartProcess(pid);
         });
 
-        connect(actEnumModules, &QAction::triggered, this, [this] {
-            int pid = currentPid();
-            if (pid > 0) emit enumModules(pid);
-        });
         connect(actEnumThreads, &QAction::triggered, this, [this] {
             int pid = currentPid();
             if (pid > 0) emit enumThreads(pid);
@@ -258,6 +257,14 @@ namespace tracekit::gui {
                     idx.sibling(idx.row(), 6).data().toString());
             }
         });
+    }
+
+    void ProcessPage::onDoubleClicked(const QModelIndex& index)
+    {
+        if (!index.isValid()) return;
+        int pid = currentPid();
+        if (pid > 0)
+            emit processAttached(pid);
     }
 
     void ProcessPage::onContextMenuRequested(const QPoint& pos)
