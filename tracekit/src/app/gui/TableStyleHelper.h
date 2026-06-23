@@ -1,21 +1,23 @@
 #pragma once
 #include <QTableView>
 #include <QHeaderView>
+#include "MultiLineTooltipDelegate.h"
 
 namespace tracekit::gui {
 
-    /// 集中管理表格列宽策略，后续可扩展 ThreadPage / ModulePage 等方法
     class TableStyleHelper {
     public:
-        /// 应用 ProcessPage 的列宽布局
-        /// 列顺序：Name(0), PID(1), PPID(2), CPU(3), Memory(4), Threads(5), Path(6), Priority(7)
         static void applyProcessColumns(QTableView* tableView) {
             auto* header = tableView->horizontalHeader();
 
-            // Name: 自适应内容
-            header->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+            // 允许用户拖动列宽
+            header->setSectionResizeMode(QHeaderView::Interactive);
 
-            // PID / PPID / CPU / Threads / Priority: 固定宽度
+            // Name：稍微宽一点
+            header->setSectionResizeMode(0, QHeaderView::Fixed);
+            tableView->setColumnWidth(0, 180);
+
+            // PID / PPID / CPU / Threads / Priority：固定宽度
             header->setSectionResizeMode(1, QHeaderView::Fixed);
             tableView->setColumnWidth(1, 80);
 
@@ -31,12 +33,20 @@ namespace tracekit::gui {
             header->setSectionResizeMode(7, QHeaderView::Fixed);
             tableView->setColumnWidth(7, 80);
 
-            // Memory: 稍宽
+            // Memory
             header->setSectionResizeMode(4, QHeaderView::Fixed);
             tableView->setColumnWidth(4, 100);
 
-            // Path: 拉伸填充剩余空间
-            header->setSectionResizeMode(6, QHeaderView::Stretch);
+            // Path：固定宽度
+            header->setSectionResizeMode(6, QHeaderView::Fixed);
+            tableView->setColumnWidth(6, 260);
+
+            // 所有列启用多行 tooltip + 尾部截断
+            tableView->setItemDelegate(new MultiLineTooltipDelegate(tableView));
+
+            // 滚动条策略
+            tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+            tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         }
     };
 
