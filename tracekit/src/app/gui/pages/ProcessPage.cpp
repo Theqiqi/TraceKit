@@ -41,6 +41,10 @@ namespace tracekit::gui {
 
         // 统一列宽布局（集中管理，便于扩展）
         TableStyleHelper::applyProcessColumns(tableView);
+
+        // 启用排序（由 QSortFilterProxyModel 处理，默认按 Name A→Z）
+        tableView->setSortingEnabled(true);
+        tableView->sortByColumn(0, Qt::AscendingOrder);
     }
 
     void ProcessPage::setupToolbar()
