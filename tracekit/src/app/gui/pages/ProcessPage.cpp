@@ -3,6 +3,7 @@
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QEvent>
 
 namespace tracekit::gui {
 
@@ -46,6 +47,10 @@ namespace tracekit::gui {
         // 启用排序（由 QSortFilterProxyModel 处理，默认按 Name A→Z）
         tableView->setSortingEnabled(true);
         tableView->sortByColumn(0, Qt::AscendingOrder);
+
+        // 动态行高：根据字体自动适配
+        int fontH = tableView->fontMetrics().height();
+        tableView->verticalHeader()->setDefaultSectionSize(fontH + 6);
     }
 
     void ProcessPage::setupToolbar()
@@ -117,5 +122,14 @@ namespace tracekit::gui {
 
         refreshTimer->start(1000); // Default: 1s
 }
+
+    bool ProcessPage::event(QEvent* e)
+    {
+        if (e->type() == QEvent::FontChange) {
+            int fontH = tableView->fontMetrics().height();
+            tableView->verticalHeader()->setDefaultSectionSize(fontH + 6);
+        }
+        return QWidget::event(e);
+    }
 
 } // namespace tracekit::gui

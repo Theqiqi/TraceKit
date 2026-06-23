@@ -18,6 +18,11 @@ namespace tracekit::gui {
 
             // 表格内强制尾部截断（而非 Qt 默认的中间截断）
             option->textElideMode = Qt::ElideRight;
+
+            // Name 列前加信息图标
+            if (index.column() == 0) {
+                option->text = QStringLiteral("\U0001F6C8  %1").arg(option->text);
+            }
         }
 
         bool helpEvent(QHelpEvent* event, QAbstractItemView* view,

@@ -17,6 +17,9 @@ namespace tracekit::gui {
     public:
         explicit ProcessPage(QWidget* parent = nullptr);
 
+    protected:
+        bool event(QEvent* e) override;
+
     private:
         void setupModels();
         void setupTable();
