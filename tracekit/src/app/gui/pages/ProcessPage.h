@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QSortFilterProxyModel>
+#include <QTimer>
 #include "viewmodels/ProcessViewModel.h"
 
 namespace tracekit::gui {
@@ -17,11 +18,19 @@ namespace tracekit::gui {
         explicit ProcessPage(QWidget* parent = nullptr);
 
     private:
+        void setupModels();
+        void setupTable();
+        void setupToolbar();
+        void setupConnections();
+
         QTableView* tableView;
         ProcessViewModel* viewModel;
+        QWidget* toolbar = nullptr;
         QComboBox* filterColumnCombo = nullptr;
         QLineEdit* filterEdit = nullptr;
         QSortFilterProxyModel* proxyModel = nullptr;
+        QTimer* refreshTimer = nullptr;
+        QComboBox* refreshCombo = nullptr;
     };
 
 } // namespace tracekit::gui

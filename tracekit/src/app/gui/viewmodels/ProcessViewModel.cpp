@@ -11,6 +11,11 @@ namespace tracekit::gui {
     ProcessViewModel::ProcessViewModel(QObject* parent)
         : QAbstractTableModel(parent)
     {
+        // 后台线程通过信号将详情传回主线程
+        connect(this, &ProcessViewModel::detailReady,
+                this, &ProcessViewModel::applyDetail,
+                Qt::QueuedConnection);
+
         refresh();
     }
 
@@ -57,6 +62,13 @@ namespace tracekit::gui {
 
 
     void ProcessViewModel::refresh() {
+        // 防止并发刷新：上一次后台任务未完成时跳过
+        if (m_refreshing) {
+            LOG_INFO(L"Process refresh skipped - previous refresh still in progress");
+            return;
+        }
+        m_refreshing = true;
+
         beginResetModel();
         processes.clear();
 
@@ -67,13 +79,14 @@ namespace tracekit::gui {
         endResetModel();
         LOG_INFO(L"Process list basic info loaded, count=" + std::to_wstring(basics.size()));
 
-        // 启动后台任务
+        // 启动后台任务（basics 按值捕获，线程安全）
         auto future = QtConcurrent::run([this, basics]() {
             updateDetails(basics);
             });
 
         auto watcher = new QFutureWatcher<void>(this);
-        connect(watcher, &QFutureWatcher<void>::finished, this, [watcher]() {
+        connect(watcher, &QFutureWatcher<void>::finished, this, [this, watcher]() {
+            m_refreshing = false;
             LOG_INFO(L"Process detail refresh completed");
             watcher->deleteLater();
             });
@@ -96,8 +109,7 @@ namespace tracekit::gui {
     }
 
     void ProcessViewModel::updateDetails(const std::vector<ProcessBasicInfo>& basics) {
-        for (int row = 0; row < basics.size(); ++row) {
-            const auto& basic = basics[row];
+        for (const auto& basic : basics) {
             if (basic.pid == 0) continue;
 
             tracekit::Win32Session session(basic.pid);
@@ -108,7 +120,9 @@ namespace tracekit::gui {
 
             if (procAccessor.Query(info)) {
                 LOG_INFO(L"Detailed info updated for PID=" + std::to_wstring(info.pid));
-                applyDetail(row, info);
+                // 通过信号将数据传回主线程，不直接访问 processes
+                emit detailReady(info.pid, info.memory, info.cpu, info.priority,
+                                 QString::fromStdWString(info.path));
             }
             else {
                 LOG_WARN(L"Failed to query detailed info for PID=" + std::to_wstring(basic.pid));
@@ -116,17 +130,31 @@ namespace tracekit::gui {
         }
     }
 
-    void ProcessViewModel::applyDetail(int row, const ProcessInfo& info) {
-        processes[row].memory = info.memory;
-        processes[row].cpu = info.cpu;
-        processes[row].priority = info.priority;
-        processes[row].path = QString::fromStdWString(info.path);
+    void ProcessViewModel::applyDetail(uint32_t pid, size_t memory, double cpu,
+                                        uint32_t priority, const QString& path) {
+        // 在主线程根据 PID 查找行号
+        // 注意：可能收到上一轮 refresh 残留的 detailReady 信号，
+        // 此时 processes 已被新 refresh 重建——PID 查找能安全处理此情况
+        int foundRow = -1;
+        for (int i = 0; i < static_cast<int>(processes.size()); ++i) {
+            if (processes[i].pid == pid) {
+                foundRow = i;
+                break;
+            }
+        }
+        if (foundRow < 0) {
+            // 进程可能已被移除（refresh 期间），安全跳过
+            return;
+        }
 
-        QMetaObject::invokeMethod(this, [this, row]() {
-            QModelIndex topLeft = index(row, 0);
-            QModelIndex bottomRight = index(row, columnCount() - 1);
-            emit dataChanged(topLeft, bottomRight);
-            }, Qt::QueuedConnection);
+        processes[foundRow].memory = memory;
+        processes[foundRow].cpu = cpu;
+        processes[foundRow].priority = priority;
+        processes[foundRow].path = path;
+
+        QModelIndex topLeft = index(foundRow, 0);
+        QModelIndex bottomRight = index(foundRow, columnCount() - 1);
+        emit dataChanged(topLeft, bottomRight);
     }
 
 

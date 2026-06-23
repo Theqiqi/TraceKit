@@ -1,31 +1,48 @@
 #include "ProcessPage.h"
 #include <QHeaderView>
 #include <QHBoxLayout>
+#include <QLabel>
 
 namespace tracekit::gui {
 
     ProcessPage::ProcessPage(QWidget* parent)
-        : QWidget(parent),
-        tableView(new QTableView(this)),
-        viewModel(new ProcessViewModel(this))
+        : QWidget(parent)
     {
-        // Proxy model for filtering
+        setupModels();
+        setupTable();
+        setupToolbar();
+        setupConnections();
+
+        auto* layout = new QVBoxLayout(this);
+        layout->addWidget(tableView);
+        layout->addWidget(toolbar);
+        setLayout(layout);
+    }
+
+    void ProcessPage::setupModels()
+    {
+        viewModel = new ProcessViewModel(this);
+
         proxyModel = new QSortFilterProxyModel(this);
         proxyModel->setSourceModel(viewModel);
         proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
         proxyModel->setFilterKeyColumn(-1); // Default: AllColumns
+    }
 
-        // 绑定 Proxy Model 到表格
+    void ProcessPage::setupTable()
+    {
+        tableView = new QTableView(this);
         tableView->setModel(proxyModel);
 
-        // 表格属性
         tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
         tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
         tableView->horizontalHeader()->setStretchLastSection(true);
+    }
 
-        // 底部工具栏
-        auto* toolbar = new QWidget(this);
+    void ProcessPage::setupToolbar()
+    {
+        toolbar = new QWidget(this);
         auto* hLayout = new QHBoxLayout(toolbar);
         hLayout->setContentsMargins(0, 0, 0, 0);
 
@@ -44,11 +61,29 @@ namespace tracekit::gui {
         filterEdit = new QLineEdit(toolbar);
         filterEdit->setPlaceholderText("Filter...");
 
+        // 自动刷新
+        auto* refreshLabel = new QLabel("Refresh:", toolbar);
+        refreshCombo = new QComboBox(toolbar);
+        refreshCombo->addItem("No Refresh", 0);
+        refreshCombo->addItem("0.01s", 10);
+        refreshCombo->addItem("0.1s", 100);
+        refreshCombo->addItem("0.5s", 500);
+        refreshCombo->addItem("1s", 1000);
+        refreshCombo->addItem("5s", 5000);
+        refreshCombo->addItem("10s", 10000);
+        refreshCombo->setCurrentIndex(4); // Default: 1s
+
+        refreshTimer = new QTimer(this);
+
         hLayout->addWidget(filterColumnCombo);
         hLayout->addWidget(filterEdit);
         hLayout->addStretch();
+        hLayout->addWidget(refreshLabel);
+        hLayout->addWidget(refreshCombo);
+    }
 
-        // 连接筛选信号
+    void ProcessPage::setupConnections()
+    {
         connect(filterEdit, &QLineEdit::textChanged,
                 proxyModel, &QSortFilterProxyModel::setFilterFixedString);
 
@@ -58,11 +93,18 @@ namespace tracekit::gui {
                     proxyModel->setFilterKeyColumn(col);
                 });
 
-        // 布局
-        auto* layout = new QVBoxLayout(this);
-        layout->addWidget(tableView);
-        layout->addWidget(toolbar);
-        setLayout(layout);
-    }
+        connect(refreshCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                this, [this](int) {
+                    int interval = refreshCombo->currentData().toInt();
+                    if (interval == 0) {
+                        refreshTimer->stop();
+                    } else {
+                        refreshTimer->start(interval);
+                    }
+                });        connect(refreshTimer, &QTimer::timeout,
+                viewModel, &ProcessViewModel::refresh);
+
+        refreshTimer->start(1000); // Default: 1s
+}
 
 } // namespace tracekit::gui
