@@ -33,15 +33,42 @@ namespace tracekit::gui {
     }
 
     QVariant ProcessViewModel::data(const QModelIndex& index, int role) const {
-        if (!index.isValid() || role != Qt::DisplayRole) return {};
+        if (!index.isValid()) return {};
 
         const auto& proc = processes[index.row()];
+
+        // Memory 列：DisplayRole 显示 "X.X MB"，UserRole 返回原始 bytes
+        if (index.column() == 4) {
+            if (role == Qt::UserRole)
+                return QVariant::fromValue(proc.memory);
+            if (role == Qt::DisplayRole) {
+                double mb = proc.memory / 1024.0 / 1024.0;
+                return QString("%1 MB").arg(QString::number(mb, 'f', 1));
+            }
+            return {};
+        }
+
+        // UserRole：数值列返回原始值（用于代理模型数值排序）
+        if (role == Qt::UserRole) {
+            switch (index.column()) {
+            case 0: return proc.name;          // 字符串列原样返回
+            case 1: return proc.pid;
+            case 2: return proc.parentPid;
+            case 3: return proc.cpu;
+            case 5: return proc.threadCount;
+            case 6: return proc.path;          // 字符串列原样返回
+            case 7: return proc.priority;
+            default: return {};
+            }
+        }
+
+        if (role != Qt::DisplayRole) return {};
+
         switch (index.column()) {
         case 0: return proc.name;
         case 1: return proc.pid;
         case 2: return proc.parentPid;
         case 3: return proc.cpu;
-        case 4: return static_cast<qulonglong>(proc.memory);
         case 5: return proc.threadCount;
         case 6: return proc.path;
         case 7: return proc.priority;

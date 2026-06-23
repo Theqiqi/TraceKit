@@ -28,6 +28,7 @@ namespace tracekit::gui {
         proxyModel->setSourceModel(viewModel);
         proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
         proxyModel->setFilterKeyColumn(-1); // Default: AllColumns
+        proxyModel->setSortRole(Qt::UserRole);  // 用 UserRole 排序（数值列按原始值排序）
     }
 
     void ProcessPage::setupTable()
