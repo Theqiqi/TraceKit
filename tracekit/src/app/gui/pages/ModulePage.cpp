@@ -8,6 +8,7 @@ namespace tracekit::gui {
     {
         viewModel = new ModuleViewModel(this);
 
+        // proxyModel（排序 + 筛选）
         proxyModel = new QSortFilterProxyModel(this);
         proxyModel->setSourceModel(viewModel);
         proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
@@ -15,9 +16,12 @@ namespace tracekit::gui {
 
         setupTable();
         setupContextMenu();
+        setupToolbar();
+        setupConnections();
 
         auto* layout = new QVBoxLayout(this);
         layout->addWidget(tableView);
+        layout->addWidget(toolbar);   // 工具栏在下方
         setLayout(layout);
     }
 
@@ -102,6 +106,62 @@ namespace tracekit::gui {
                 this, &ModulePage::onContextMenuRequested);
     }
 
+    void ModulePage::setupToolbar()
+    {
+        toolbar = new QWidget(this);
+        auto* h = new QHBoxLayout(toolbar);
+        h->setContentsMargins(0, 0, 0, 0);
+
+        // 列选择器
+        filterColumnCombo = new QComboBox(toolbar);
+        filterColumnCombo->addItem("AllColumns", -1);
+        filterColumnCombo->addItem("Name", 1);
+        filterColumnCombo->addItem("Base", 2);
+        filterColumnCombo->addItem("Size", 3);
+        filterColumnCombo->addItem("Path", 4);
+        filterColumnCombo->addItem("Version", 5);
+        filterColumnCombo->setCurrentIndex(0);
+
+        // 筛选框
+        filterEdit = new QLineEdit(toolbar);
+        filterEdit->setPlaceholderText("Filter...");
+
+        // Count: N
+        countLabel = new QLabel("Count: 0", toolbar);
+
+        h->addWidget(filterColumnCombo);
+        h->addWidget(filterEdit, 1); // stretch filter edit to fill space
+        h->addWidget(new QLabel("|", toolbar));
+        h->addWidget(countLabel);
+    }
+
+    void ModulePage::setupConnections()
+    {
+        // 列选择器
+        connect(filterColumnCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+                this, [this](int){
+                    int col = filterColumnCombo->currentData().toInt();
+                    proxyModel->setFilterKeyColumn(col);
+                });
+
+        // 筛选框
+        connect(filterEdit, &QLineEdit::textChanged,
+                proxyModel, &QSortFilterProxyModel::setFilterFixedString);
+
+        // 更新 Count
+        connect(proxyModel, &QSortFilterProxyModel::rowsInserted,
+                this, &ModulePage::updateCount);
+        connect(proxyModel, &QSortFilterProxyModel::rowsRemoved,
+                this, &ModulePage::updateCount);
+        connect(proxyModel, &QSortFilterProxyModel::modelReset,
+                this, &ModulePage::updateCount);
+    }
+
+    void ModulePage::updateCount()
+    {
+        countLabel->setText(QString("Count: %1").arg(proxyModel->rowCount()));
+    }
+
     void ModulePage::onContextMenuRequested(const QPoint& pos)
     {
         QModelIndex index = tableView->indexAt(pos);
@@ -130,6 +190,7 @@ namespace tracekit::gui {
     {
         viewModel->setSession(session);
         viewModel->refresh();
+        updateCount();
     }
 
 } // namespace tracekit::gui

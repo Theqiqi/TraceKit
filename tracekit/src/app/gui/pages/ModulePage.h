@@ -7,6 +7,10 @@
 #include <QAction>
 #include <QClipboard>
 #include <QApplication>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QLabel>
+#include <QHBoxLayout>
 #include "viewmodels/ModuleViewModel.h"
 
 namespace tracekit::gui {
@@ -29,10 +33,13 @@ namespace tracekit::gui {
 
     private slots:
         void onContextMenuRequested(const QPoint& pos);
+        void updateCount();
 
     private:
         void setupTable();
         void setupContextMenu();
+        void setupToolbar();
+        void setupConnections();
         int currentRow() const;
         void copyColumn(int col);
 
@@ -40,6 +47,13 @@ namespace tracekit::gui {
         ModuleViewModel* viewModel = nullptr;
         QSortFilterProxyModel* proxyModel = nullptr;
 
+        // Toolbar
+        QWidget* toolbar = nullptr;
+        QComboBox* filterColumnCombo = nullptr;
+        QLineEdit* filterEdit = nullptr;
+        QLabel* countLabel = nullptr;
+
+        // Context menu
         QMenu* contextMenu = nullptr;
         QMenu* copyMenu = nullptr;
 
