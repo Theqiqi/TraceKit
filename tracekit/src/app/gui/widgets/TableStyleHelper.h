@@ -57,8 +57,8 @@ namespace tracekit::gui {
         {
             auto* header = tableView->horizontalHeader();
 
-            // 0: Index — 固定列宽，避免占用空间
-            header->setSectionResizeMode(0, QHeaderView::Fixed);
+            // 0: Index — 可拖动，有默认宽度
+            header->setSectionResizeMode(0, QHeaderView::Interactive);
             tableView->setColumnWidth(0, 60);
 
             // 1: Name — 可拖动
