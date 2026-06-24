@@ -12,7 +12,7 @@ namespace tracekit::gui {
     }
 
     int ModuleViewModel::columnCount(const QModelIndex&) const {
-        return 4; // Name, Base, Size, Path
+        return 5; // Index, Base, Size, Path, Version
     }
 
     QVariant ModuleViewModel::data(const QModelIndex& index, int role) const
@@ -23,10 +23,11 @@ namespace tracekit::gui {
         const auto& m = m_modules[index.row()];
 
         switch (index.column()) {
-        case 0: return m.name;
-        case 1: return QString("0x%1").arg(m.base, 0, 16);
-        case 2: return QString::number(m.size);
-        case 3: return m.path;
+        case 0: return index.row();                                                  // Index
+        case 1: return QString("0x%1").arg(m.base, 0, 16).toUpper();                  // Base
+        case 2: return QString("0x%1").arg(m.size, 0, 16).toUpper();                 // Size
+        case 3: return m.path;                                                       // Path
+        case 4: return m.version;                                                    // Version（之后异步填充）
         }
 
         return {};
@@ -36,10 +37,11 @@ namespace tracekit::gui {
     {
         if (orientation == Qt::Horizontal && role == Qt::DisplayRole) {
             switch (section) {
-            case 0: return "Name";
+            case 0: return "Index";
             case 1: return "Base";
             case 2: return "Size";
             case 3: return "Path";
+            case 4: return "Version";
             }
         }
         return {};

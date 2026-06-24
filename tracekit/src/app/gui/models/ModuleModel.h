@@ -11,7 +11,8 @@ namespace tracekit::gui {
             : name(QString::fromStdWString(info.name)),
               base(info.base),
               size(info.size),
-              path(QString::fromStdWString(info.path))
+              path(QString::fromStdWString(info.path)),
+              version() // 待异步填充（Step 2+）
         {
         }
 
@@ -19,6 +20,7 @@ namespace tracekit::gui {
         uintptr_t base;
         size_t    size;
         QString   path;
+        QString   version;
     };
 
 } // namespace tracekit::gui

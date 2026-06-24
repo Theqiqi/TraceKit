@@ -49,6 +49,40 @@ namespace tracekit::gui {
             tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
             tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         }
+
+        // ============================
+        // Module Page Columns
+        // ============================
+        static void applyModuleColumns(QTableView* tableView)
+        {
+            auto* header = tableView->horizontalHeader();
+
+            // 0: Index — 固定列宽，避免占用空间
+            header->setSectionResizeMode(0, QHeaderView::Fixed);
+            tableView->setColumnWidth(0, 60);
+
+            // 1: Base — 可拖动
+            header->setSectionResizeMode(1, QHeaderView::Interactive);
+            tableView->setColumnWidth(1, 140);
+
+            // 2: Size — 可拖动
+            header->setSectionResizeMode(2, QHeaderView::Interactive);
+            tableView->setColumnWidth(2, 120);
+
+            // 3: Path — 填满剩余空间
+            header->setSectionResizeMode(3, QHeaderView::Stretch);
+
+            // 4: Version — 可拖动
+            header->setSectionResizeMode(4, QHeaderView::Interactive);
+            tableView->setColumnWidth(4, 120);
+
+            // 启用多行 tooltip + 尾部截断
+            tableView->setItemDelegate(new MultiLineTooltipDelegate(tableView));
+
+            // 滚动条策略
+            tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+            tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        }
     };
 
 } // namespace tracekit::gui

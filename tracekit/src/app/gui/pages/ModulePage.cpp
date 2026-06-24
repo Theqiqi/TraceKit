@@ -1,5 +1,5 @@
 #include "ModulePage.h"
-#include <QHeaderView>
+#include "widgets/TableStyleHelper.h"
 
 namespace tracekit::gui {
 
@@ -24,26 +24,8 @@ namespace tracekit::gui {
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
         tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-        auto* header = tableView->horizontalHeader();
-        header->setStretchLastSection(true);
-
-        // Name: 可拖动，默认宽度
-        header->setSectionResizeMode(0, QHeaderView::Interactive);
-        tableView->setColumnWidth(0, 160);
-
-        // Base: 可拖动
-        header->setSectionResizeMode(1, QHeaderView::Interactive);
-        tableView->setColumnWidth(1, 120);
-
-        // Size: 可拖动
-        header->setSectionResizeMode(2, QHeaderView::Interactive);
-        tableView->setColumnWidth(2, 100);
-
-        // Path: 最后一列填满剩余空间
-        header->setSectionResizeMode(3, QHeaderView::Stretch);
-
-        tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
-        tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        // 统一列宽布局（与 ProcessPage 风格一致，集中在 TableStyleHelper 中管理）
+        TableStyleHelper::applyModuleColumns(tableView);
     }
 
     void ModulePage::setSession(tracekit::Win32Session* session)
