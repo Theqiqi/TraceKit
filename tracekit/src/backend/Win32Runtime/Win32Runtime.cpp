@@ -143,59 +143,34 @@ namespace tracekit {
     // 图标提取（平台相关，可在后台线程调用）
     // 返回原始 32-bit BGRA 像素数据，由 GUI 层负责转换为 QPixmap
     // ------------------------------------------------------------
-    std::vector<uint8_t> Win32Runtime::GetProcessIconData(const std::wstring& exePath,
-                                                            int& outWidth, int& outHeight)
+    bool Win32Runtime::GetFileIconHandle(const std::wstring& exePath, HICON& outIcon)
     {
-        outWidth = 0;
-        outHeight = 0;
+        outIcon = nullptr;
 
+        // 先尝试从 exePath 提取图标
         HICON hIcon = nullptr;
-
         UINT count = ExtractIconExW(exePath.c_str(), 0, &hIcon, nullptr, 1);
 
         if (count == 0 || hIcon == nullptr) {
-            // 回退：.exe 扩展名 → 系统默认程序图标（兼容 DPI 缩放，不会返回空）
+            // 回退：使用 .exe 的系统默认图标
             SHFILEINFOW sfi{};
-            SHGetFileInfoW(L".exe", FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
-                           SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
-            hIcon = sfi.hIcon;
+            if (SHGetFileInfoW(L".exe",
+                FILE_ATTRIBUTE_NORMAL,
+                &sfi,
+                sizeof(sfi),
+                SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES))
+            {
+                hIcon = sfi.hIcon;
+            }
         }
 
         if (!hIcon)
-            return {};
+            return false;
 
-        std::vector<uint8_t> pixels;
-
-        ICONINFO ii{};
-        if (GetIconInfo(hIcon, &ii)) {
-            BITMAP bm{};
-            if (ii.hbmColor && GetObjectW(ii.hbmColor, sizeof(bm), &bm)) {
-                outWidth  = bm.bmWidth;
-                outHeight = bm.bmHeight;
-
-                BITMAPINFOHEADER bih{};
-                bih.biSize        = sizeof(bih);
-                bih.biWidth       = bm.bmWidth;
-                bih.biHeight      = -bm.bmHeight;  // top-down
-                bih.biPlanes      = 1;
-                bih.biBitCount    = 32;
-                bih.biCompression = BI_RGB;
-
-                pixels.resize(outWidth * outHeight * 4);
-
-                HDC hdc = GetDC(nullptr);
-                GetDIBits(hdc, ii.hbmColor, 0, bm.bmHeight, pixels.data(),
-                          reinterpret_cast<BITMAPINFO*>(&bih), DIB_RGB_COLORS);
-                ReleaseDC(nullptr, hdc);
-            }
-
-            if (ii.hbmColor) DeleteObject(ii.hbmColor);
-            if (ii.hbmMask)  DeleteObject(ii.hbmMask);
-        }
-
-        DestroyIcon(hIcon);
-        return pixels;
+        outIcon = hIcon;
+        return true;
     }
+
 
     // -------------------- process --------------------
 

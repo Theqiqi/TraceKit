@@ -32,4 +32,4 @@ target_link_libraries(tracekitcore PUBLIC
 )
 
 # GUI 单独构建
-add_subdirectory(app/gui)
+#add_subdirectory(app/gui)

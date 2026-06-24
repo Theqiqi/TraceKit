@@ -25,7 +25,7 @@ TEST(HexSystemTest, Read256Bytes)
     ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
 

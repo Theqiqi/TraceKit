@@ -12,7 +12,7 @@ using namespace tracekit;
 
 namespace {
     constexpr const wchar_t* kTargetName = L"TestTarget.exe";
-    constexpr uintptr_t       kRootOffset = 0x6050; // g_root 的 RVA
+    constexpr uintptr_t       kRootOffset = 0xe050; // g_root 的 RVA
 }
 
 // ============================================================================
@@ -28,7 +28,7 @@ TEST(PointerSystemTest, ResolveAndReadU32)
     ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kRootOffset;
 
@@ -80,7 +80,7 @@ TEST(PointerSystemTest, ReadWithoutResolveShouldAutoResolve)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kRootOffset;
 

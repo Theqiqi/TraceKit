@@ -21,6 +21,9 @@ namespace tracekit::gui {
         connect(this, &ProcessViewModel::detailReady,
                 this, &ProcessViewModel::applyDetail,
                 Qt::QueuedConnection);
+        connect(this, &ProcessViewModel::iconLoaded,
+            this, &ProcessViewModel::applyIcon,
+            Qt::QueuedConnection);
 
         refresh();
     }
@@ -185,15 +188,71 @@ namespace tracekit::gui {
             }
         }
     }
+    QPixmap ProcessViewModel::loadIconForPath(const std::wstring& path)
+    {
+        QString qpath = QString::fromStdWString(path);
+
+        // 缓存命中
+        if (m_iconCache.contains(qpath))
+            return m_iconCache[qpath];
+
+        // 异步加载图标（避免 UI 卡顿）
+        QtConcurrent::run([this, qpath, path]() {
+            tracekit::Win32Runtime rt;
+            HICON hIcon = nullptr;
+
+            if (!rt.GetFileIconHandle(path, hIcon)) {
+                emit iconLoaded(qpath, QPixmap());
+                return;
+            }
+
+            QPixmap pix = expandHICON(hIcon);
+            DestroyIcon(hIcon);
+
+            emit iconLoaded(qpath, pix);
+            });
+
+        return QPixmap(); // 先返回空图标，加载完成后刷新
+    }
+    QPixmap ProcessViewModel::expandHICON(HICON hIcon)
+    {
+        ICONINFO ii{};
+        if (!GetIconInfo(hIcon, &ii))
+            return QPixmap();
+
+        BITMAP bm{};
+        if (!ii.hbmColor || !GetObjectW(ii.hbmColor, sizeof(bm), &bm))
+            return QPixmap();
+
+        int width = bm.bmWidth;
+        int height = bm.bmHeight;
+
+        BITMAPINFOHEADER bih{};
+        bih.biSize = sizeof(bih);
+        bih.biWidth = width;
+        bih.biHeight = -height;
+        bih.biPlanes = 1;
+        bih.biBitCount = 32;
+        bih.biCompression = BI_RGB;
+
+        std::vector<uint8_t> pixels(width * height * 4);
+
+        HDC hdc = GetDC(nullptr);
+        GetDIBits(hdc, ii.hbmColor, 0, height, pixels.data(),
+            reinterpret_cast<BITMAPINFO*>(&bih), DIB_RGB_COLORS);
+        ReleaseDC(nullptr, hdc);
+
+        QImage img(pixels.data(), width, height, QImage::Format_ARGB32);
+        return QPixmap::fromImage(img.copy());
+    }
 
     void ProcessViewModel::updateDetails(const std::vector<ProcessBasicInfo>& basics) {
         for (const auto& b : basics) {
             if (b.pid == 0) continue;
-            if (m_detailRequested.contains(b.pid)) continue; // 已查过一次，不重复排任务
+            if (m_detailRequested.contains(b.pid)) continue;
 
             m_detailRequested.insert(b.pid);
 
-            // 每个进程一个独立后台任务，使用固定线程池（最多 8 并发）
             QtConcurrent::run(QThreadPool::globalInstance(), [this, b]() {
                 tracekit::Win32Session session(b.pid);
                 auto& procAccessor = session.Ctx().Process();
@@ -202,63 +261,64 @@ namespace tracekit::gui {
                 info.pid = b.pid;
 
                 if (procAccessor.Query(info)) {
-                    auto path = QString::fromStdWString(info.path);
-                    auto icon = iconDataToPixmap(info.iconData, info.iconWidth, info.iconHeight);
-                    emit detailReady(info.pid, info.memory, info.cpu, info.priority,
-                                     path, icon);
-                } else {
-                    LOG_WARN(L"Failed to query detail for PID=" + std::to_wstring(b.pid));
-                    emit detailReady(b.pid, 0, 0.0, 0, QStringLiteral("N/A"), QPixmap());
+                    QString path = QString::fromStdWString(info.path);
+
+                    // 不加载图标，只发基本信息
+                    emit detailReady(info.pid, info.memory, info.cpu, info.priority, path);
                 }
-            });
+                else {
+                    emit detailReady(b.pid, 0, 0.0, 0, QStringLiteral("N/A"));
+                }
+                });
         }
     }
 
+
     void ProcessViewModel::applyDetail(uint32_t pid, size_t memory, double cpu,
-                                        uint32_t priority, const QString& path, QPixmap icon) {
-        // 在主线程根据 PID 查找行号
-        // 注意：可能收到上一轮 refresh 残留的 detailReady 信号，
-        // 此时 processes 已被新 refresh 重建——PID 查找能安全处理此情况
-        int foundRow = -1;
-        for (int i = 0; i < static_cast<int>(processes.size()); ++i) {
+        uint32_t priority, const QString& path)
+    {
+        int row = -1;
+        for (int i = 0; i < processes.size(); ++i) {
             if (processes[i].pid == pid) {
-                foundRow = i;
+                row = i;
                 break;
             }
         }
-        if (foundRow < 0) {
-            // 进程可能已被移除（refresh 期间），安全跳过
-            // 同时清理 detailRequested，防止 PID 回收后被永久屏蔽
+        if (row < 0) {
             m_detailRequested.remove(pid);
             return;
         }
 
-        processes[foundRow].memory = memory;
-        processes[foundRow].cpu = cpu;
-        processes[foundRow].priority = priority;
-        processes[foundRow].path = path;
-        processes[foundRow].icon = icon;
-        // 图标为 null 时清除记录，允许下次 refresh 重试查询
-        if (icon.isNull()) {
-            m_detailRequested.remove(pid);
+        auto& proc = processes[row];
+        proc.memory = memory;
+        proc.cpu = cpu;
+        proc.priority = priority;
+        proc.path = path;
+
+        // 图标缓存命中
+        if (m_iconCache.contains(path)) {
+            proc.icon = m_iconCache[path];
+        }
+        else {
+            // 异步加载图标
+            loadIconForPath(path.toStdWString());
         }
 
-        QModelIndex topLeft = index(foundRow, 0);
-        QModelIndex bottomRight = index(foundRow, columnCount() - 1);
-        emit dataChanged(topLeft, bottomRight);
+        emit dataChanged(index(row, 0), index(row, columnCount() - 1));
     }
 
 
-    QPixmap ProcessViewModel::iconDataToPixmap(const std::vector<uint8_t>& data,
-                                                int width, int height)
+    void ProcessViewModel::applyIcon(const QString& path, const QPixmap& pix)
     {
-        if (data.empty() || width <= 0 || height <= 0)
-            return QPixmap();
+        m_iconCache[path] = pix;
 
-        // Windows 32-bit DIB 是 BGRA 字节序，与 QImage::Format_ARGB32
-        // 在小端平台上内存布局一致，无需交换通道。
-        QImage img(data.data(), width, height, QImage::Format_ARGB32);
-        return QPixmap::fromImage(img.copy());
+        // 更新所有使用该图标的行
+        for (int i = 0; i < processes.size(); ++i) {
+            if (processes[i].path == path) {
+                processes[i].icon = pix;
+                emit dataChanged(index(i, 0), index(i, 0));
+            }
+        }
     }
 
 

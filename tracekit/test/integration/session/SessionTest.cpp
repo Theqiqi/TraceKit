@@ -31,7 +31,7 @@ TEST(DebugSessionMultiTest, TwoSessionsSameProcess)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kValueOffset;
 
@@ -59,7 +59,7 @@ TEST(DebugSessionMultiTest, TwoSessionsIndependentReadWrite)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kValueOffset;
 
@@ -92,7 +92,7 @@ TEST(DebugSessionMultiTest, TwoSessionsDifferentSubsystems)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kValueOffset;
 
@@ -121,7 +121,7 @@ TEST(DebugSessionMultiTest, TwoSessionsWithPointerSystem)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kValueOffset;
 

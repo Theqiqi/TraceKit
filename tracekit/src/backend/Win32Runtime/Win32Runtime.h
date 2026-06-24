@@ -36,17 +36,13 @@ namespace tracekit {
         std::vector<ProcessBasicInfo> ListProcessesBasic() const;
         static DWORD FindPidByName(const std::wstring& name);
 
-        // icon extraction (Windows-specific, static — safe for background threads)
-        // Returns raw 32-bit BGRA pixel data.  Caller converts to QPixmap in GUI layer.
-        static std::vector<uint8_t> GetProcessIconData(const std::wstring& exePath,
-                                                        int& outWidth, int& outHeight);
-
         // process atomic info（原子查询，由 ProcessAccessor 组合）
         bool GetProcessBasicInfo(DWORD pid, ProcessBasicInfo& out) const;
         bool GetProcessMemory(DWORD pid, size_t& out) const;
         bool GetProcessCpu(DWORD pid, double& out) const;
         bool GetProcessPriority(DWORD pid, uint32_t& out) const;
         bool GetProcessPath(DWORD pid, std::wstring& out) const;
+        bool GetFileIconHandle(const std::wstring& exePath, HICON& outIcon);
 
         // module
         std::vector<ModuleInfo> ListModules() const;

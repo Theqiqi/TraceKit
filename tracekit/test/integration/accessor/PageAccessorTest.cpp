@@ -28,7 +28,9 @@ TEST(PageAccessorTest, QueryPageBasic)
     ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+
+    // ✔ 修复：使用 Ctx().Module()
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
 
@@ -59,7 +61,9 @@ TEST(PageAccessorTest, QueryPageMultipleAddresses)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+
+    // ✔ 修复
+    auto& modules = session.Ctx().Module();
     ModuleInfo main = modules.GetMainModule();
     uintptr_t base = main.base + kTargetOffset;
 
@@ -99,6 +103,7 @@ TEST(PageAccessorTest, QueryPageInvalidAddress)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
+
     auto& page = session.Ctx().Page();
 
     PageComponent comp;
