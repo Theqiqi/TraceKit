@@ -9,6 +9,7 @@ add_executable(TraceKit
     mainwindow.cpp
     viewmodels/ProcessViewModel.cpp
     viewmodels/ModuleViewModel.cpp
+    viewmodels/HexViewModel.cpp
     pages/ProcessPage.cpp
     pages/DisassemblyPage.cpp
     pages/ModulePage.cpp

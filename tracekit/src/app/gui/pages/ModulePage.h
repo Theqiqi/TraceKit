@@ -30,6 +30,7 @@ namespace tracekit::gui {
         void loadModule();
         void openFileLocation(const QString& path);
         void showProperties(const QString& path);
+        void moduleSelected(uintptr_t base);
 
     private slots:
         void onContextMenuRequested(const QPoint& pos);

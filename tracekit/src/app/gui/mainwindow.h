@@ -36,6 +36,10 @@ namespace tracekit {
 
         // ProcessPage is permanent; detail pages are created/destroyed per session
         gui::ProcessPage* processPage = nullptr;
+        gui::DisassemblyPage* disasmPage = nullptr;
+        gui::ModulePage*    modulePage  = nullptr;
+        gui::HexPage*       hexPage     = nullptr;
+        gui::WatchPage*     watchPage   = nullptr;
 
         // Toolbar
         QToolBar* toolbar   = nullptr;

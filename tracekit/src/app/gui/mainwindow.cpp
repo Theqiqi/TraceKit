@@ -66,18 +66,32 @@ namespace tracekit {
         enterDetachedMode();
 
         // 创建所有详情页并添加到标签栏
-        auto* disasmPage = new gui::DisassemblyPage(this);
-        auto* modulePage = new gui::ModulePage(this);
-        auto* hexPage    = new gui::HexPage(this);
-        auto* watchPage  = new gui::WatchPage(this);
+        disasmPage = new gui::DisassemblyPage(this);
+        modulePage = new gui::ModulePage(this);
+        hexPage    = new gui::HexPage(this);
+        watchPage  = new gui::WatchPage(this);
 
-        // 加载 session 到 ModulePage
+        // 加载 session 到各页
         modulePage->setSession(m_session.get());
+        hexPage->setSession(m_session.get());
 
         tabs->addTab(disasmPage, "Disassembly");
         tabs->addTab(modulePage,  "Modules");
         tabs->addTab(hexPage,     "Hex View");
         tabs->addTab(watchPage,   "Watch");
+
+        // ModulePage 双击 → HexPage 跳转 + 切换 Tab
+        connect(modulePage, &gui::ModulePage::moduleSelected,
+                this,       [this](uintptr_t base) {
+                    if (!hexPage) return;
+                    hexPage->jumpTo(base);
+                    tabs->setCurrentWidget(hexPage);
+                });
+
+        // 自动跳转到主模块基址
+        auto& mod = m_session->Ctx().Module();
+        auto mainMod = mod.GetMainModule();
+        hexPage->jumpTo(mainMod.base);
 
         actDetach->setVisible(true);
         tabs->setCurrentWidget(disasmPage);
@@ -85,12 +99,17 @@ namespace tracekit {
 
     void MainWindow::enterDetachedMode()
     {
-        // 移除并销毁除 Processes 外的所有标签页（倒序删除避免索引偏移）
+        // 移除并销毁除 Processes 外的所有标签页
         while (tabs->count() > 1) {
             QWidget* w = tabs->widget(1);
             tabs->removeTab(1);
             delete w;
         }
+
+        disasmPage = nullptr;
+        modulePage = nullptr;
+        hexPage    = nullptr;
+        watchPage  = nullptr;
 
         actDetach->setVisible(false);
         tabs->setCurrentWidget(processPage);

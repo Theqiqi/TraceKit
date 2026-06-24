@@ -100,6 +100,13 @@ namespace tracekit::gui {
                 emit showProperties(viewModel->modulePath(row));
         });
 
+        // 双击跳转到 Hex 页
+        connect(tableView, &QTableView::doubleClicked, this, [this](const QModelIndex& idx) {
+            int row = proxyModel->mapToSource(idx).row();
+            if (row >= 0)
+                emit moduleSelected(viewModel->moduleBase(row));
+        });
+
         // 右键菜单触发
         tableView->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(tableView, &QTableView::customContextMenuRequested,
