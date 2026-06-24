@@ -8,6 +8,11 @@ namespace tracekit::gui {
     {
         viewModel = new ModuleViewModel(this);
 
+        proxyModel = new QSortFilterProxyModel(this);
+        proxyModel->setSourceModel(viewModel);
+        proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
+        proxyModel->setFilterKeyColumn(-1);
+
         setupTable();
 
         auto* layout = new QVBoxLayout(this);
@@ -18,7 +23,7 @@ namespace tracekit::gui {
     void ModulePage::setupTable()
     {
         tableView = new QTableView(this);
-        tableView->setModel(viewModel);
+        tableView->setModel(proxyModel);
 
         tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -26,6 +31,10 @@ namespace tracekit::gui {
 
         // 统一列宽布局（与 ProcessPage 风格一致，集中在 TableStyleHelper 中管理）
         TableStyleHelper::applyModuleColumns(tableView);
+
+        // 启用排序
+        tableView->setSortingEnabled(true);
+        tableView->sortByColumn(0, Qt::AscendingOrder);
     }
 
     void ModulePage::setSession(tracekit::Win32Session* session)

@@ -2,6 +2,7 @@
 #include <QWidget>
 #include <QTableView>
 #include <QVBoxLayout>
+#include <QSortFilterProxyModel>
 #include "viewmodels/ModuleViewModel.h"
 
 namespace tracekit::gui {
@@ -21,6 +22,7 @@ namespace tracekit::gui {
 
         QTableView* tableView = nullptr;
         ModuleViewModel* viewModel = nullptr;
+        QSortFilterProxyModel* proxyModel = nullptr;
     };
 
 } // namespace tracekit::gui
