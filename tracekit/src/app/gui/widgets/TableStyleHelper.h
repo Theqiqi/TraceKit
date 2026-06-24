@@ -61,20 +61,24 @@ namespace tracekit::gui {
             header->setSectionResizeMode(0, QHeaderView::Fixed);
             tableView->setColumnWidth(0, 60);
 
-            // 1: Base — 可拖动
+            // 1: Name — 可拖动
             header->setSectionResizeMode(1, QHeaderView::Interactive);
-            tableView->setColumnWidth(1, 140);
+            tableView->setColumnWidth(1, 200);
 
-            // 2: Size — 可拖动
+            // 2: Base — 可拖动
             header->setSectionResizeMode(2, QHeaderView::Interactive);
-            tableView->setColumnWidth(2, 120);
+            tableView->setColumnWidth(2, 140);
 
-            // 3: Path — 填满剩余空间
-            header->setSectionResizeMode(3, QHeaderView::Stretch);
+            // 3: Size — 可拖动
+            header->setSectionResizeMode(3, QHeaderView::Interactive);
+            tableView->setColumnWidth(3, 120);
 
-            // 4: Version — 可拖动
-            header->setSectionResizeMode(4, QHeaderView::Interactive);
-            tableView->setColumnWidth(4, 120);
+            // 4: Path — 填满剩余空间
+            header->setSectionResizeMode(4, QHeaderView::Stretch);
+
+            // 5: Version — 可拖动
+            header->setSectionResizeMode(5, QHeaderView::Interactive);
+            tableView->setColumnWidth(5, 120);
 
             // 启用多行 tooltip + 尾部截断
             tableView->setItemDelegate(new MultiLineTooltipDelegate(tableView));

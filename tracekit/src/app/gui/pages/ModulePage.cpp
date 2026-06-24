@@ -78,11 +78,11 @@ namespace tracekit::gui {
             emit loadModule();
         });
 
-        connect(actCopyName, &QAction::triggered, this, [this] { copyColumn(0); });
-        connect(actCopyBase, &QAction::triggered, this, [this] { copyColumn(1); });
-        connect(actCopySize, &QAction::triggered, this, [this] { copyColumn(2); });
-        connect(actCopyPath, &QAction::triggered, this, [this] { copyColumn(3); });
-        connect(actCopyVersion, &QAction::triggered, this, [this] { copyColumn(4); });
+        connect(actCopyName, &QAction::triggered, this, [this] { copyColumn(1); });
+        connect(actCopyBase, &QAction::triggered, this, [this] { copyColumn(2); });
+        connect(actCopySize, &QAction::triggered, this, [this] { copyColumn(3); });
+        connect(actCopyPath, &QAction::triggered, this, [this] { copyColumn(4); });
+        connect(actCopyVersion, &QAction::triggered, this, [this] { copyColumn(5); });
 
         connect(actOpenLocation, &QAction::triggered, this, [this] {
             int row = currentRow();

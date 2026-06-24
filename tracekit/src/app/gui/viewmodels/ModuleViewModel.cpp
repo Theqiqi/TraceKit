@@ -12,7 +12,7 @@ namespace tracekit::gui {
     }
 
     int ModuleViewModel::columnCount(const QModelIndex&) const {
-        return 5; // Index, Base, Size, Path, Version
+        return 6; // Index, Name, Base, Size, Path, Version
     }
 
     QVariant ModuleViewModel::data(const QModelIndex& index, int role) const
@@ -24,10 +24,11 @@ namespace tracekit::gui {
 
         switch (index.column()) {
         case 0: return index.row();                                                  // Index
-        case 1: return QString("0x%1").arg(m.base, 0, 16).toUpper();                  // Base
-        case 2: return QString("0x%1").arg(m.size, 0, 16).toUpper();                 // Size
-        case 3: return m.path;                                                       // Path
-        case 4: return m.version;                                                    // Version
+        case 1: return m.name;                                                       // Name
+        case 2: return QString("0x%1").arg(m.base, 0, 16).toUpper();                  // Base
+        case 3: return QString("0x%1").arg(m.size, 0, 16).toUpper();                 // Size
+        case 4: return m.path;                                                       // Path
+        case 5: return m.version;                                                    // Version
         }
 
         return {};
@@ -38,10 +39,11 @@ namespace tracekit::gui {
         if (orientation == Qt::Horizontal && role == Qt::DisplayRole) {
             switch (section) {
             case 0: return "Index";
-            case 1: return "Base";
-            case 2: return "Size";
-            case 3: return "Path";
-            case 4: return "Version";
+            case 1: return "Name";
+            case 2: return "Base";
+            case 3: return "Size";
+            case 4: return "Path";
+            case 5: return "Version";
             }
         }
         return {};
@@ -86,7 +88,7 @@ namespace tracekit::gui {
         if (!m_modules.empty()) {
             emit dataChanged(
                 index(0, 0),
-                index(static_cast<int>(m_modules.size()) - 1, 4)
+                index(static_cast<int>(m_modules.size()) - 1, 5)
             );
         }
     }
