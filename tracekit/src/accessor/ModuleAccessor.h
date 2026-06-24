@@ -30,6 +30,14 @@ namespace tracekit {
             return runtime_.GetModuleInfo(name, out);
         }
 
+        // 获取模块版本号
+        bool GetModuleVersion(const std::wstring& name, std::wstring& outVersion) {
+            ModuleInfo info;
+            if (!GetModuleInfo(name, info))
+                return false;
+            return runtime_.GetModuleVersion(info.path, outVersion);
+        }
+
         // 判断模块是否已加载
         bool IsLoaded(const std::wstring& name) {
             return GetModuleBase(name) != 0;

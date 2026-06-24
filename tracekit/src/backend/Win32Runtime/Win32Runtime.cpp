@@ -1,8 +1,10 @@
 #include "Win32Runtime.h"
 #include <Psapi.h>     // GetProcessMemoryInfo
 #include <shellapi.h>  // ExtractIconExW, SHGetFileInfoW
+#include <winver.h>    // GetFileVersionInfoW, VerQueryValueW
 
 #pragma comment(lib, "Psapi.lib")
+#pragma comment(lib, "Version.lib")
 
 namespace tracekit {
 
@@ -280,6 +282,36 @@ namespace tracekit {
             }
         }
         return false;
+    }
+
+    bool Win32Runtime::GetModuleVersion(const std::wstring& path, std::wstring& outVersion) const
+    {
+        DWORD handle = 0;
+        DWORD size = GetFileVersionInfoSizeW(path.c_str(), &handle);
+        if (size == 0)
+            return false;
+
+        std::vector<char> buffer(size);
+        if (!GetFileVersionInfoW(path.c_str(), 0, size, buffer.data()))
+            return false;
+
+        VS_FIXEDFILEINFO* info = nullptr;
+        UINT len = 0;
+        if (!VerQueryValueW(buffer.data(), L"\\", (LPVOID*)&info, &len))
+            return false;
+
+        if (!info)
+            return false;
+
+        wchar_t buf[64];
+        swprintf_s(buf, L"%u.%u.%u.%u",
+            HIWORD(info->dwFileVersionMS),
+            LOWORD(info->dwFileVersionMS),
+            HIWORD(info->dwFileVersionLS),
+            LOWORD(info->dwFileVersionLS));
+
+        outVersion = buf;
+        return true;
     }
 
     // ------------------------------------------------------------

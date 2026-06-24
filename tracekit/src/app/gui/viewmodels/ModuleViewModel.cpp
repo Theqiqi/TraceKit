@@ -27,7 +27,7 @@ namespace tracekit::gui {
         case 1: return QString("0x%1").arg(m.base, 0, 16).toUpper();                  // Base
         case 2: return QString("0x%1").arg(m.size, 0, 16).toUpper();                 // Size
         case 3: return m.path;                                                       // Path
-        case 4: return m.version;                                                    // Version（之后异步填充）
+        case 4: return m.version;                                                    // Version
         }
 
         return {};
@@ -64,6 +64,21 @@ namespace tracekit::gui {
         for (const auto& info : raw)
             m_modules.emplace_back(info);
         endResetModel();
+
+        // 同步填充版本号（通过 accessor）
+        auto& mod = m_session->Ctx().Module();
+        for (auto& m : m_modules) {
+            std::wstring ver;
+            if (mod.GetModuleVersion(m.name.toStdWString(), ver))
+                m.version = QString::fromStdWString(ver);
+        }
+
+        if (!m_modules.empty()) {
+            emit dataChanged(
+                index(0, 0),
+                index(static_cast<int>(m_modules.size()) - 1, 4)
+            );
+        }
     }
 
 } // namespace tracekit::gui

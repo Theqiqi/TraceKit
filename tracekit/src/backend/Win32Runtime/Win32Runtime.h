@@ -47,6 +47,7 @@ namespace tracekit {
         // module
         std::vector<ModuleInfo> ListModules() const;
         bool GetModuleInfo(const std::wstring& moduleName, ModuleInfo& out) const;
+        bool GetModuleVersion(const std::wstring& path, std::wstring& outVersion) const;
         uintptr_t GetModuleBase(const std::wstring& moduleName) const;
 
     private:
