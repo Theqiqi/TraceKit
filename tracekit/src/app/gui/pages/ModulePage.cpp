@@ -14,6 +14,7 @@ namespace tracekit::gui {
         proxyModel->setFilterKeyColumn(-1);
 
         setupTable();
+        setupContextMenu();
 
         auto* layout = new QVBoxLayout(this);
         layout->addWidget(tableView);
@@ -35,6 +36,94 @@ namespace tracekit::gui {
         // 启用排序
         tableView->setSortingEnabled(true);
         tableView->sortByColumn(0, Qt::AscendingOrder);
+    }
+
+    void ModulePage::setupContextMenu()
+    {
+        contextMenu = new QMenu(this);
+
+        // --- Core Operations ---
+        actRefresh = contextMenu->addAction("Refresh");
+        actDumpModule = contextMenu->addAction("Dump Module...");
+        actLoadModule = contextMenu->addAction("Load Module...");
+
+        contextMenu->addSeparator();
+
+        // --- Copy Submenu ---
+        copyMenu = contextMenu->addMenu("Copy");
+        actCopyName = copyMenu->addAction("Copy Name");
+        actCopyBase = copyMenu->addAction("Copy Base");
+        actCopySize = copyMenu->addAction("Copy Size");
+        actCopyPath = copyMenu->addAction("Copy Path");
+        actCopyVersion = copyMenu->addAction("Copy Version");
+
+        contextMenu->addSeparator();
+
+        // --- File Operations ---
+        actOpenLocation = contextMenu->addAction("Open File Location");
+        actProperties = contextMenu->addAction("Properties");
+
+        // === 绑定信号 ===
+        connect(actRefresh, &QAction::triggered, this, [this] {
+            viewModel->refresh();
+        });
+
+        connect(actDumpModule, &QAction::triggered, this, [this] {
+            int row = currentRow();
+            if (row >= 0)
+                emit dumpModule(viewModel->modulePath(row));
+        });
+
+        connect(actLoadModule, &QAction::triggered, this, [this] {
+            emit loadModule();
+        });
+
+        connect(actCopyName, &QAction::triggered, this, [this] { copyColumn(0); });
+        connect(actCopyBase, &QAction::triggered, this, [this] { copyColumn(1); });
+        connect(actCopySize, &QAction::triggered, this, [this] { copyColumn(2); });
+        connect(actCopyPath, &QAction::triggered, this, [this] { copyColumn(3); });
+        connect(actCopyVersion, &QAction::triggered, this, [this] { copyColumn(4); });
+
+        connect(actOpenLocation, &QAction::triggered, this, [this] {
+            int row = currentRow();
+            if (row >= 0)
+                emit openFileLocation(viewModel->modulePath(row));
+        });
+
+        connect(actProperties, &QAction::triggered, this, [this] {
+            int row = currentRow();
+            if (row >= 0)
+                emit showProperties(viewModel->modulePath(row));
+        });
+
+        // 右键菜单触发
+        tableView->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(tableView, &QTableView::customContextMenuRequested,
+                this, &ModulePage::onContextMenuRequested);
+    }
+
+    void ModulePage::onContextMenuRequested(const QPoint& pos)
+    {
+        QModelIndex index = tableView->indexAt(pos);
+        if (!index.isValid()) return;
+
+        tableView->selectRow(index.row());
+        contextMenu->exec(tableView->viewport()->mapToGlobal(pos));
+    }
+
+    int ModulePage::currentRow() const
+    {
+        QModelIndex idx = tableView->currentIndex();
+        return idx.isValid() ? idx.row() : -1;
+    }
+
+    void ModulePage::copyColumn(int col)
+    {
+        QModelIndex idx = tableView->currentIndex();
+        if (!idx.isValid()) return;
+
+        QString text = idx.sibling(idx.row(), col).data().toString();
+        QApplication::clipboard()->setText(text);
     }
 
     void ModulePage::setSession(tracekit::Win32Session* session)

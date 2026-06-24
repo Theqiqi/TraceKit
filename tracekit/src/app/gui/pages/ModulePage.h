@@ -3,6 +3,10 @@
 #include <QTableView>
 #include <QVBoxLayout>
 #include <QSortFilterProxyModel>
+#include <QMenu>
+#include <QAction>
+#include <QClipboard>
+#include <QApplication>
 #include "viewmodels/ModuleViewModel.h"
 
 namespace tracekit::gui {
@@ -17,12 +21,38 @@ namespace tracekit::gui {
         /// 绑定 Session 并刷新模块列表
         void setSession(tracekit::Win32Session* session);
 
+    signals:
+        void dumpModule(const QString& path);
+        void loadModule();
+        void openFileLocation(const QString& path);
+        void showProperties(const QString& path);
+
+    private slots:
+        void onContextMenuRequested(const QPoint& pos);
+
     private:
         void setupTable();
+        void setupContextMenu();
+        int currentRow() const;
+        void copyColumn(int col);
 
         QTableView* tableView = nullptr;
         ModuleViewModel* viewModel = nullptr;
         QSortFilterProxyModel* proxyModel = nullptr;
+
+        QMenu* contextMenu = nullptr;
+        QMenu* copyMenu = nullptr;
+
+        QAction* actRefresh = nullptr;
+        QAction* actDumpModule = nullptr;
+        QAction* actLoadModule = nullptr;
+        QAction* actCopyName = nullptr;
+        QAction* actCopyBase = nullptr;
+        QAction* actCopySize = nullptr;
+        QAction* actCopyPath = nullptr;
+        QAction* actCopyVersion = nullptr;
+        QAction* actOpenLocation = nullptr;
+        QAction* actProperties = nullptr;
     };
 
 } // namespace tracekit::gui

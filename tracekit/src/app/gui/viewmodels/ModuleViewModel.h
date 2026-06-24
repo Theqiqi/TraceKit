@@ -23,6 +23,10 @@ namespace tracekit::gui {
         void setSession(tracekit::Win32Session* session);
         void refresh();
 
+        // 右键菜单辅助 getter
+        QString modulePath(int row) const;
+        uintptr_t moduleBase(int row) const;
+
     private:
         tracekit::Win32Session* m_session = nullptr;
         std::vector<ModuleModel> m_modules;

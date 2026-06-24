@@ -52,6 +52,16 @@ namespace tracekit::gui {
         m_session = session;
     }
 
+    QString ModuleViewModel::modulePath(int row) const
+    {
+        return (row >= 0 && row < static_cast<int>(m_modules.size())) ? m_modules[row].path : QString();
+    }
+
+    uintptr_t ModuleViewModel::moduleBase(int row) const
+    {
+        return (row >= 0 && row < static_cast<int>(m_modules.size())) ? m_modules[row].base : 0;
+    }
+
     void ModuleViewModel::refresh()
     {
         if (!m_session)
