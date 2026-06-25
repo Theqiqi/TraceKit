@@ -57,32 +57,43 @@ namespace tracekit::gui {
         {
             auto* header = tableView->horizontalHeader();
 
-            // 0: Active — checkbox, narrow but resizable
-            header->setSectionResizeMode(0, QHeaderView::Interactive);
-            tableView->setColumnWidth(0, 30);
+            // 行高
+            tableView->verticalHeader()->setDefaultSectionSize(24);
+            tableView->verticalHeader()->setVisible(false);
 
-            // 1: Description — fills remaining space (like Module's Path)
-            header->setSectionResizeMode(1, QHeaderView::Stretch);
+            // 默认样式
+            tableView->setStyleSheet("");
 
-            // 2: Address — resizable
-            header->setSectionResizeMode(2, QHeaderView::Interactive);
-            tableView->setColumnWidth(2, 140);
+            // 关键：让所有列看起来等比例扩展
+            header->setSectionResizeMode(QHeaderView::Stretch);
 
-            // 3: Type — resizable
-            header->setSectionResizeMode(3, QHeaderView::Interactive);
-            tableView->setColumnWidth(3, 80);
+            // 但我们仍然允许手动调整宽度
+            // 所以把每列设置为 Interactive（Stretch 会被覆盖）
+            for (int i = 0; i < 5; ++i)
+                header->setSectionResizeMode(i, QHeaderView::Interactive);
 
-            // 4: Value — resizable
-            header->setSectionResizeMode(4, QHeaderView::Interactive);
-            tableView->setColumnWidth(4, 180);
+            // 默认宽度（初始比例）
+            tableView->setColumnWidth(0, 40);   // Active
+            tableView->setColumnWidth(1, 200);  // Description
+            tableView->setColumnWidth(2, 150);  // Address
+            tableView->setColumnWidth(3, 100);  // Type
+            tableView->setColumnWidth(4, 150);  // Value
 
-            // Enable multi-line tooltip + tail truncation
+            // 让最后一列自动填满剩余空间（保持等比例效果）
+            header->setStretchLastSection(true);
+
+            // tooltip delegate
             tableView->setItemDelegate(new MultiLineTooltipDelegate(tableView));
 
-            // Scroll policy
             tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
             tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         }
+
+
+
+
+
+
 
         // ============================
         // Module Page Columns

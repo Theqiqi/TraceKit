@@ -8,6 +8,9 @@ namespace tracekit::gui {
     {
     }
 
+    // ============================
+    // Requests from UI
+    // ============================
     void WatchViewModel::requestAddWatch()
     {
         emit addWatchDialogRequested();
@@ -29,11 +32,14 @@ namespace tracekit::gui {
         }
     }
 
+    // ============================
+    // Add Watch
+    // ============================
     void WatchViewModel::confirmAddWatch(const WatchInfo& info)
     {
         WatchModel m;
 
-        m.active = true;
+        m.active = false;
         m.description = info.description.isEmpty() ? info.baseAddress : info.description;
         m.type = info.type.isEmpty() ? QStringLiteral("4 Bytes") : info.type;
         m.hex = info.hex;
@@ -43,34 +49,40 @@ namespace tracekit::gui {
         m.baseAddr = info.baseAddress.toULongLong(&ok, 16);
         m.chain = info.chain;
 
-        m.address = info.baseAddress;
-        for (auto off : info.chain)
-            m.address += QStringLiteral(" + 0x%1").arg(off, 0, 16);
+        // 初始地址显示（未解链）
+        m.address = QStringLiteral("0x%1").arg(m.baseAddr, 0, 16).toUpper();
 
-        m.value = QStringLiteral("N/A");
+        m.value = QStringLiteral("??");
 
         m_items.push_back(m);
         refresh();
     }
 
+    // ============================
+    // Refresh all items
+    // ============================
     void WatchViewModel::refresh()
     {
         if (!m_session)
             return;
 
-        auto& mem = m_session->Ctx().Memory();
-
         for (auto& m : m_items) {
+
+            // inactive 项不读取内存
             if (!m.active) {
-                m.value = QStringLiteral("(paused)");
+                m.value = QStringLiteral("??");
                 continue;
             }
+
             evaluateItem(m);
         }
 
         emit updated();
     }
 
+    // ============================
+    // Evaluate one watch item
+    // ============================
     void WatchViewModel::evaluateItem(WatchModel& m)
     {
         auto& mem = m_session->Ctx().Memory();
@@ -82,6 +94,7 @@ namespace tracekit::gui {
 
         uintptr_t addr = m.baseAddr;
 
+        // Pointer chain
         for (uintptr_t off : m.chain) {
             uintptr_t next = 0;
             if (!mem.Read(addr + off, next)) {
@@ -95,8 +108,12 @@ namespace tracekit::gui {
             }
         }
 
+        // 最终地址
         m.address = QStringLiteral("0x%1").arg(addr, 0, 16).toUpper();
 
+        // ============================
+        // String
+        // ============================
         if (m.type == QStringLiteral("String")) {
             char buf[65] = {};
             for (int i = 0; i < 64; ++i) {
@@ -109,6 +126,9 @@ namespace tracekit::gui {
             return;
         }
 
+        // ============================
+        // Array of Byte
+        // ============================
         if (m.type == QStringLiteral("Array of Byte")) {
             uint8_t bytes[8] = {};
             for (int i = 0; i < 8; ++i)
@@ -126,11 +146,23 @@ namespace tracekit::gui {
             return;
         }
 
+        // ============================
+        // Numeric types
+        // ============================
         int byteSize = typeByteSize(m.type);
         uint64_t raw = readValue(addr, byteSize);
+
+        if (raw == 0 && !mem.Read(addr, raw)) {
+            m.value = QStringLiteral("??");
+            return;
+        }
+
         m.value = formatValue(raw, m);
     }
 
+    // ============================
+    // Helpers
+    // ============================
     uint64_t WatchViewModel::readValue(uintptr_t addr, int byteSize)
     {
         auto& mem = m_session->Ctx().Memory();
@@ -158,25 +190,30 @@ namespace tracekit::gui {
 
     QString WatchViewModel::formatValue(uint64_t raw, const WatchModel& m) const
     {
+        // Float
         if (m.type == QStringLiteral("Float")) {
             float f;
             uint32_t lo = static_cast<uint32_t>(raw);
             memcpy(&f, &lo, sizeof(f));
             return QString::number(f, 'g', 6);
         }
+
+        // Double
         if (m.type == QStringLiteral("Double")) {
             double d;
             memcpy(&d, &raw, sizeof(d));
             return QString::number(d, 'g', 15);
         }
 
+        // Hex
         if (m.hex) {
             int byteSize = typeByteSize(m.type);
             uint64_t mask = (byteSize >= 8) ? ~0ull : ((1ull << (byteSize * 8)) - 1);
             raw &= mask;
-            return QStringLiteral("0x%1").arg(raw, byteSize * 2, 16, QLatin1Char('0'));
+            return QStringLiteral("0x%1").arg(raw, byteSize * 2, 16, QLatin1Char('0')).toUpper();
         }
 
+        // Signed / Unsigned
         int byteSize = typeByteSize(m.type);
         if (m.isSigned) {
             switch (byteSize) {

@@ -18,7 +18,7 @@ add_executable(TraceKit
     pages/HexPage.cpp
     pages/WatchPage.cpp
     dialogs/AddWatchDialog.cpp
-)
+ "widgets/CheckBoxDelegate.h")
 
 target_include_directories(TraceKit PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

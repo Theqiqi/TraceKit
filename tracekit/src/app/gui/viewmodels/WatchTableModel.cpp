@@ -1,4 +1,7 @@
 #include "WatchTableModel.h"
+#include <QColor>
+#include <QVariant>
+
 
 namespace tracekit::gui {
 
@@ -31,11 +34,23 @@ namespace tracekit::gui {
 
         const WatchModel& m = m_vm->item(row);
 
-        // Checkbox
-        if (role == Qt::CheckStateRole && index.column() == 0)
-            return m.active ? Qt::Checked : Qt::Unchecked;
+        // ============================
+        // 0. Active checkbox
+        // ============================
+        if (index.column() == 0)
+        {
+            if (role == Qt::CheckStateRole)
+                return m.active ? Qt::Checked : Qt::Unchecked;
 
-        if (role == Qt::DisplayRole) {
+            if (role == Qt::TextAlignmentRole)
+                return Qt::AlignCenter;
+        }
+
+        // ============================
+        // 1. Display text
+        // ============================
+        if (role == Qt::DisplayRole)
+        {
             switch (index.column()) {
             case 1: return m.description;
             case 2: return m.address;
@@ -44,9 +59,23 @@ namespace tracekit::gui {
             }
         }
 
-        if (role == Qt::TextAlignmentRole &&
-            (index.column() == 2 || index.column() == 4))
-            return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+        // ============================
+        // 2. Right alignment for Address / Value
+        // ============================
+        if (role == Qt::TextAlignmentRole)
+        {
+            return QVariant(int(Qt::AlignLeft | Qt::AlignVCenter)); // 其他全部左对齐
+        }
+
+
+        // ============================
+        // 3. Gray color for inactive or read-failed
+        // ============================
+        if (role == Qt::ForegroundRole && index.column() == 4)
+        {
+            if (m.value == "??" || m.value == "Invalid" || m.value == "nullptr")
+                return QColor("#888888");
+        }
 
         return {};
     }
@@ -54,18 +83,25 @@ namespace tracekit::gui {
     bool WatchTableModel::setData(const QModelIndex& index,
         const QVariant& value, int role)
     {
-        if (!index.isValid() || role != Qt::CheckStateRole || index.column() != 0)
+        if (!index.isValid())
             return false;
 
-        m_vm->requestToggleActive(index.row());
-        return true;
+        // Toggle checkbox
+        if (index.column() == 0 && role == Qt::CheckStateRole)
+        {
+            m_vm->requestToggleActive(index.row());
+            return true;
+        }
+
+        return false;
     }
 
     QVariant WatchTableModel::headerData(int section,
         Qt::Orientation orientation,
         int role) const
     {
-        if (orientation == Qt::Horizontal && role == Qt::DisplayRole) {
+        if (orientation == Qt::Horizontal && role == Qt::DisplayRole)
+        {
             switch (section) {
             case 0: return QStringLiteral("");
             case 1: return QStringLiteral("Description");
@@ -84,6 +120,7 @@ namespace tracekit::gui {
 
         Qt::ItemFlags f = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
 
+        // Active column is checkable
         if (index.column() == 0)
             f |= Qt::ItemIsUserCheckable;
 
@@ -94,12 +131,14 @@ namespace tracekit::gui {
     {
         int newCount = m_vm->count();
 
-        if (newCount != m_prevCount) {
+        if (newCount != m_prevCount)
+        {
             m_prevCount = newCount;
             beginResetModel();
             endResetModel();
         }
-        else if (newCount > 0) {
+        else if (newCount > 0)
+        {
             emit dataChanged(index(0, 0),
                 index(newCount - 1, columnCount() - 1));
         }

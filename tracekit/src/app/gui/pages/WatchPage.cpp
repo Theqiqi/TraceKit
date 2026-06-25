@@ -1,6 +1,9 @@
 #include "WatchPage.h"
 #include "widgets/TableStyleHelper.h"
 #include "dialogs/AddWatchDialog.h"
+#include "widgets/CheckBoxDelegate.h"
+
+
 #include <QMenu>
 #include <QApplication>
 #include <QClipboard>
@@ -29,8 +32,12 @@ namespace tracekit::gui {
 
         tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
-        tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
+        // 允许 checkbox 点击（Active 列），其他单元格只读
+        tableView->setEditTriggers(QAbstractItemView::AllEditTriggers);
+        tableView->setItemDelegateForColumn(0, new CheckBoxDelegate(tableView));
+
+        // 列宽、样式统一在这里
         TableStyleHelper::applyWatchColumns(tableView);
 
         tableView->setContextMenuPolicy(Qt::CustomContextMenu);
