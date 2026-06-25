@@ -32,6 +32,69 @@ namespace tracekit::gui {
         }
     }
 
+    void WatchViewModel::requestWriteValue(int index, const QString& newValue)
+    {
+        if (index < 0 || index >= m_items.size() || !m_session)
+            return;
+
+        auto& m = m_items[index];
+        auto& mem = m_session->Ctx().Memory();
+
+        uintptr_t addr = m.resolvedAddr;
+
+        if (m.type == "1 Byte")
+        {
+            bool ok = false;
+            uint8_t v = static_cast<uint8_t>(newValue.toUInt(&ok, m.hex ? 16 : 10));
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "2 Bytes")
+        {
+            bool ok = false;
+            uint16_t v = static_cast<uint16_t>(newValue.toUInt(&ok, m.hex ? 16 : 10));
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "4 Bytes")
+        {
+            bool ok = false;
+            uint32_t v = newValue.toUInt(&ok, m.hex ? 16 : 10);
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "8 Bytes")
+        {
+            bool ok = false;
+            uint64_t v = newValue.toULongLong(&ok, m.hex ? 16 : 10);
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "Float")
+        {
+            bool ok = false;
+            float v = newValue.toFloat(&ok);
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "Double")
+        {
+            bool ok = false;
+            double v = newValue.toDouble(&ok);
+            if (ok) mem.Write(addr, v);
+        }
+        else if (m.type == "String")
+        {
+            QByteArray bytes = newValue.toUtf8();
+            mem.WriteRaw(addr, bytes.constData(), static_cast<size_t>(bytes.size()));
+        }
+        else if (m.type == "Array of Byte")
+        {
+            // Input format: "12 34 AB FF"
+            QByteArray bytes;
+            for (auto part : newValue.split(' ', Qt::SkipEmptyParts))
+                bytes.append(static_cast<char>(part.toUInt(nullptr, 16)));
+            mem.WriteRaw(addr, bytes.constData(), static_cast<size_t>(bytes.size()));
+        }
+
+        refresh();
+    }
+
     // ============================
     // Add Watch
     // ============================
@@ -57,6 +120,7 @@ namespace tracekit::gui {
 
         // --- 初始显示 ---
         m.address = QStringLiteral("0x%1").arg(m.baseAddr, 0, 16).toUpper();
+        m.resolvedAddr = m.baseAddr;
         m.value = QStringLiteral("??");
 
         // --- 加入列表并刷新 ---
@@ -80,8 +144,8 @@ namespace tracekit::gui {
             // 2. 如果 active = true，则写回冻结值
             if (m.active)
             {
-                uint64_t raw = readValue(m.baseAddr, typeByteSize(m.type));
-                m_session->Ctx().Memory().Write(m.baseAddr, raw);
+                uint64_t raw = readValue(m.resolvedAddr, typeByteSize(m.type));
+                m_session->Ctx().Memory().Write(m.resolvedAddr, raw);
             }
         }
 
@@ -120,11 +184,13 @@ namespace tracekit::gui {
 
 
         if (!pointer.Resolve(comp)) {
+            m.resolvedAddr = 0;
             m.value = "??";
             return;
         }
 
         uintptr_t addr = comp.result;
+        m.resolvedAddr = addr;
         m.address = QString("0x%1").arg(addr, 0, 16).toUpper();
 
         // -----------------------------------------

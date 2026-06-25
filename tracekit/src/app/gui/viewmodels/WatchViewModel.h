@@ -37,6 +37,7 @@ namespace tracekit::gui {
         void requestAddWatch();
         void requestRemoveWatch(int index);
         void requestToggleActive(int index);
+        void requestWriteValue(int index, const QString& newValue);
         void confirmAddWatch(const WatchInfo& info);
 
     signals:

@@ -7,6 +7,8 @@
 #include <QMenu>
 #include <QApplication>
 #include <QClipboard>
+#include <QInputDialog>
+#include <QLineEdit>
 
 namespace tracekit::gui {
 
@@ -36,8 +38,9 @@ namespace tracekit::gui {
         tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
         tableView->setSelectionMode(QAbstractItemView::SingleSelection);
 
-        // 允许 checkbox 点击（Active 列），其他单元格只读
-        tableView->setEditTriggers(QAbstractItemView::AllEditTriggers);
+        // Only Active column responds to clicks (checkbox delegate);
+        // other columns are read-only
+        tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
         tableView->setItemDelegateForColumn(0, new CheckBoxDelegate(tableView));
 
         // 列宽、样式统一在这里
@@ -46,6 +49,9 @@ namespace tracekit::gui {
         tableView->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(tableView, &QTableView::customContextMenuRequested,
             this, &WatchPage::onContextMenu);
+
+        connect(tableView, &QTableView::doubleClicked,
+            this, &WatchPage::onCellDoubleClicked);
     }
 
     void WatchPage::setupTimer()
@@ -83,6 +89,37 @@ namespace tracekit::gui {
         WatchInfo info = dlg.result();
         if (!info.baseAddress.isEmpty())
             viewModel->confirmAddWatch(info);
+    }
+
+    // =============================
+    // Double-Click → Edit Value
+    // =============================
+    void WatchPage::onCellDoubleClicked(const QModelIndex& index)
+    {
+        if (!index.isValid())
+            return;
+
+        // Only handle Value column
+        if (index.column() != 4)
+            return;
+
+        int row = index.row();
+        QString current = index.data(Qt::DisplayRole).toString();
+
+        bool ok = false;
+        QString text = QInputDialog::getText(
+            this,
+            tr("Edit Value"),
+            tr("New value:"),
+            QLineEdit::Normal,
+            current,
+            &ok
+        );
+
+        if (!ok)
+            return;
+
+        viewModel->requestWriteValue(row, text);
     }
 
     // =============================

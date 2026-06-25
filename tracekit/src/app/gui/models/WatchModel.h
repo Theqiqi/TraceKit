@@ -18,7 +18,8 @@ namespace tracekit::gui {
         bool isSigned = false;    // 是否有符号（整数）
 
         // --- 指针链 ---
-        uintptr_t baseAddr = 0;   // 基址
+        uintptr_t baseAddr = 0;      // 基址
+        uintptr_t resolvedAddr = 0;  // 解析后的最终地址（指针链遍历结果）
         std::vector<uintptr_t> chain; // 指针链偏移
 
         // --- String / AOB 扩展 ---

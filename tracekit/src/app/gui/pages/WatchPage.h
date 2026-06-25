@@ -20,6 +20,7 @@ namespace tracekit::gui {
 
     private slots:
         void onContextMenu(const QPoint& pos);
+        void onCellDoubleClicked(const QModelIndex& index);
 
         // Add Watch Dialog
         void showAddWatchDialog();
