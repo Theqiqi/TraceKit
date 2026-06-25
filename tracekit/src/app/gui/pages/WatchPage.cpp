@@ -99,27 +99,68 @@ namespace tracekit::gui {
         if (!index.isValid())
             return;
 
-        // Only handle Value column
-        if (index.column() != 4)
-            return;
-
         int row = index.row();
-        QString current = index.data(Qt::DisplayRole).toString();
+        int col = index.column();
 
-        bool ok = false;
-        QString text = QInputDialog::getText(
-            this,
-            tr("Edit Value"),
-            tr("New value:"),
-            QLineEdit::Normal,
-            current,
-            &ok
-        );
+        // ============================
+        // Value column → edit value
+        // ============================
+        if (col == 4)
+        {
+            QString current = index.data(Qt::DisplayRole).toString();
 
-        if (!ok)
+            bool ok = false;
+            QString text = QInputDialog::getText(
+                this,
+                tr("Edit Value"),
+                tr("New value:"),
+                QLineEdit::Normal,
+                current,
+                &ok
+            );
+
+            if (ok)
+                viewModel->requestWriteValue(row, text);
+
             return;
+        }
 
-        viewModel->requestWriteValue(row, text);
+        // ============================
+        // Type column → change data type
+        // ============================
+        if (col == 3)
+        {
+            static QStringList types = {
+                "1 Byte",
+                "2 Bytes",
+                "4 Bytes",
+                "8 Bytes",
+                "Float",
+                "Double",
+                "String",
+                "Array of Byte"
+            };
+
+            QString current = index.data(Qt::DisplayRole).toString();
+            int curIdx = types.indexOf(current);
+            if (curIdx < 0) curIdx = 2; // default to "4 Bytes"
+
+            bool ok = false;
+            QString newType = QInputDialog::getItem(
+                this,
+                tr("Select Type"),
+                tr("Data Type:"),
+                types,
+                curIdx,
+                false,
+                &ok
+            );
+
+            if (ok)
+                viewModel->requestChangeType(row, newType);
+
+            return;
+        }
     }
 
     // =============================

@@ -95,6 +95,18 @@ namespace tracekit::gui {
         refresh();
     }
 
+    void WatchViewModel::requestChangeType(int index, const QString& newType)
+    {
+        if (index < 0 || index >= m_items.size())
+            return;
+
+        auto& m = m_items[index];
+        m.type = newType;
+
+        // Re-read with new type immediately
+        refresh();
+    }
+
     // ============================
     // Add Watch
     // ============================
