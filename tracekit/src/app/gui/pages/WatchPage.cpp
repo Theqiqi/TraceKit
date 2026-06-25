@@ -1,6 +1,7 @@
 #include "WatchPage.h"
 #include "widgets/TableStyleHelper.h"
 #include "dialogs/AddWatchDialog.h"
+#include "dialogs/EditWatchTypeDialog.h"
 #include "widgets/CheckBoxDelegate.h"
 
 
@@ -126,39 +127,24 @@ namespace tracekit::gui {
         }
 
         // ============================
-        // Type column → change data type
+        // Type column → change type + format
         // ============================
         if (col == 3)
         {
-            static QStringList types = {
-                "1 Byte",
-                "2 Bytes",
-                "4 Bytes",
-                "8 Bytes",
-                "Float",
-                "Double",
-                "String",
-                "Array of Byte"
-            };
+            const WatchModel& m = viewModel->item(row);
 
-            QString current = index.data(Qt::DisplayRole).toString();
-            int curIdx = types.indexOf(current);
-            if (curIdx < 0) curIdx = 2; // default to "4 Bytes"
+            EditWatchTypeDialog dlg(this);
+            dlg.loadFrom(m);
 
-            bool ok = false;
-            QString newType = QInputDialog::getItem(
-                this,
-                tr("Select Type"),
-                tr("Data Type:"),
-                types,
-                curIdx,
-                false,
-                &ok
-            );
+            if (dlg.exec() != QDialog::Accepted)
+                return;
 
-            if (ok)
-                viewModel->requestChangeType(row, newType);
+            QString type, encoding;
+            bool hex, isSigned;
+            int length;
+            dlg.saveTo(type, hex, isSigned, length, encoding);
 
+            viewModel->requestChangeTypeFull(row, type, hex, isSigned, length, encoding);
             return;
         }
     }

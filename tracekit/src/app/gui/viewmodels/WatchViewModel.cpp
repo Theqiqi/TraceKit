@@ -97,13 +97,43 @@ namespace tracekit::gui {
 
     void WatchViewModel::requestChangeType(int index, const QString& newType)
     {
+        requestChangeTypeEx(index, newType, /*length*/0, /*encoding*/QString{});
+    }
+
+    void WatchViewModel::requestChangeTypeEx(int index,
+                                              const QString& newType,
+                                              int length,
+                                              const QString& encoding)
+    {
         if (index < 0 || index >= m_items.size())
             return;
 
         auto& m = m_items[index];
-        m.type = newType;
+        m.type     = newType;
+        m.length   = length;
+        m.encoding = encoding;
 
         // Re-read with new type immediately
+        refresh();
+    }
+
+    void WatchViewModel::requestChangeTypeFull(int index,
+                                               const QString& type,
+                                               bool hex,
+                                               bool isSigned,
+                                               int length,
+                                               const QString& encoding)
+    {
+        if (index < 0 || index >= m_items.size())
+            return;
+
+        auto& m = m_items[index];
+        m.type     = type;
+        m.hex      = hex;
+        m.isSigned = isSigned;
+        m.length   = length;
+        m.encoding = encoding;
+
         refresh();
     }
 
