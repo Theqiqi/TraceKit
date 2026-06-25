@@ -20,27 +20,124 @@ namespace tracekit::gui {
         auto* form = new QFormLayout();
         form->setLabelAlignment(Qt::AlignRight);
 
+        buildAddressRow(form);
+        buildDescriptionRow(form);
+        buildValueRow(form);
+        buildTypeRow(form);
+        buildLengthRow(form);
+        buildEncodingRow(form);
+
+        connectTypeBehavior();
+
+        main->addLayout(form);
+    }
+    void AddWatchDialog::buildAddressRow(QFormLayout* form)
+    {
         addrEdit = new QLineEdit();
         addrEdit->setPlaceholderText("0x7FF6ABCD1234");
         form->addRow("Address:", addrEdit);
-
+    }
+    void AddWatchDialog::buildDescriptionRow(QFormLayout* form)
+    {
         descEdit = new QLineEdit();
         descEdit->setPlaceholderText("No description");
         form->addRow("Description:", descEdit);
-
+    }
+    void AddWatchDialog::buildValueRow(QFormLayout* form)
+    {
         valueEdit = new QLineEdit();
         valueEdit->setPlaceholderText("???");
         valueEdit->setReadOnly(true);
         form->addRow("Value:", valueEdit);
-
-        typeCombo = new QComboBox();
-        typeCombo->addItems({ "4 Bytes", "1 Byte", "2 Bytes", "8 Bytes",
-                              "Float", "Double", "String", "Array of Byte" });
-        typeCombo->setCurrentText("4 Bytes");
-        form->addRow("Type:", typeCombo);
-
-        main->addLayout(form);
     }
+    void AddWatchDialog::buildTypeRow(QFormLayout* form)
+    {
+        typeCombo = new QComboBox();
+        typeCombo->addItems({
+            "4 Bytes", "1 Byte", "2 Bytes", "8 Bytes",
+            "Float", "Double", "String", "Array of Byte"
+            });
+        typeCombo->setCurrentText("4 Bytes");
+
+        form->addRow("Type:", typeCombo);
+    }
+    void AddWatchDialog::buildLengthRow(QFormLayout* form)
+    {
+        lengthLabel = new QLabel("Length:");
+        arrayLengthEdit = new QLineEdit();
+        arrayLengthEdit->setPlaceholderText("Length");
+
+        lengthLabel->setVisible(false);
+        arrayLengthEdit->setVisible(false);
+
+        form->addRow(lengthLabel, arrayLengthEdit);
+    }
+    void AddWatchDialog::buildEncodingRow(QFormLayout* form)
+    {
+        stringEncodingRow = new QWidget();
+        auto* encLayout = new QHBoxLayout(stringEncodingRow);
+        encLayout->setContentsMargins(0, 0, 0, 0);
+
+        auto* encLabel = new QLabel("Encoding:");
+        stringEncodingCombo = new QComboBox();
+        stringEncodingCombo->addItems({
+            "Unicode (UTF-16)", "Codepage (ANSI)", "UTF-8"
+            });
+
+        encLayout->addWidget(encLabel);
+        encLayout->addWidget(stringEncodingCombo);
+
+        stringEncodingRow->setVisible(false);
+        form->addRow(stringEncodingRow);
+    }
+    void AddWatchDialog::connectTypeBehavior()
+    {
+        connect(typeCombo, &QComboBox::currentTextChanged, this,
+            [this](const QString& t)
+            {
+                bool isInt =
+                    t.contains("1 Byte") ||
+                    t.contains("2 Bytes") ||
+                    t.contains("4 Bytes") ||
+                    t.contains("8 Bytes");
+
+                bool isFloat =
+                    t.contains("Float") ||
+                    t.contains("Double");
+
+                bool isAob =
+                    t.contains("Array of Byte", Qt::CaseInsensitive);
+
+                bool isStr =
+                    t.contains("String", Qt::CaseInsensitive);
+
+                // Length 行
+                lengthLabel->setVisible(isAob || isStr);
+                arrayLengthEdit->setVisible(isAob || isStr);
+
+                // Encoding 行
+                stringEncodingRow->setVisible(isStr);
+
+                // Signed 控制
+                if (isInt) {
+                    signedCheck->setEnabled(true);
+                }
+                else {
+                    signedCheck->setChecked(false);
+                    signedCheck->setEnabled(false);
+                }
+
+                // Hex 控制
+                if (isStr) {
+                    hexCheck->setChecked(false);
+                    hexCheck->setEnabled(false);
+                }
+                else {
+                    hexCheck->setEnabled(true);
+                }
+            });
+    }
+
     void AddWatchDialog::buildCheckRow(QVBoxLayout* main)
     {
         auto* row = new QHBoxLayout();
@@ -49,7 +146,7 @@ namespace tracekit::gui {
 
         pointerCheck = new QCheckBox("Pointer");
         hexCheck = new QCheckBox("Hexadecimal");
-        hexCheck->setChecked(true);
+        hexCheck->setChecked(false);
         signedCheck = new QCheckBox("Signed");
 
         row->addWidget(pointerCheck);
@@ -126,11 +223,18 @@ namespace tracekit::gui {
         row.incBtn = new QPushButton("+");
         row.exprLabel = new QLabel("-> ????????");
 
+        // 关键：收紧 + / - 按钮宽度
+        row.decBtn->setFixedWidth(22);
+        row.incBtn->setFixedWidth(22);
+        row.decBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        row.incBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+
         chainGrid->addWidget(row.decBtn, gridRow, 0);
         chainGrid->addWidget(row.offsetEdit, gridRow, 1);
         chainGrid->addWidget(row.incBtn, gridRow, 2);
         chainGrid->addWidget(row.exprLabel, gridRow, 3);
 
+        // 下面是你原来的连接逻辑，保持不变（如果你已经按类型步长改过，就用新的）
         connect(row.decBtn, &QPushButton::clicked, this, [edit = row.offsetEdit] {
             bool ok = false;
             int val = edit->text().toInt(&ok, 16);
@@ -145,9 +249,23 @@ namespace tracekit::gui {
 
         chainRows.push_back(row);
     }
+
     void AddWatchDialog::onPointerToggled(bool checked)
     {
-        pointerArea->setVisible(checked);
+        // 只隐藏内容，不隐藏 pointerArea 本身
+        pointerArea->setVisible(true);
+
+        for (auto& row : chainRows) {
+            row.decBtn->setHidden(!checked);
+            row.offsetEdit->setHidden(!checked);
+            row.incBtn->setHidden(!checked);
+            row.exprLabel->setHidden(!checked);
+        }
+
+        baseAddrEdit->setHidden(!checked);
+        baseExprLabel->setHidden(!checked);
+        addOffsetBtn->setHidden(!checked);
+        removeOffsetBtn->setHidden(!checked);
     }
 
     void AddWatchDialog::onAddOffset()

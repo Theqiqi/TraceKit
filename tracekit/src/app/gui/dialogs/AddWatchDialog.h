@@ -10,7 +10,7 @@
 #include <QHBoxLayout>
 #include <QFormLayout>
 #include <QVector>
-#include "../viewmodels/WatchViewModel.h"  // for WatchInfo
+#include "../viewmodels/WatchViewModel.h"
 
 namespace tracekit::gui {
 
@@ -33,22 +33,41 @@ namespace tracekit::gui {
         void buildPointerArea(QVBoxLayout* main);
         void buildButtons(QVBoxLayout* main);
 
+        // --- FormArea 子函数（拆分后的结构） ---
+        void buildAddressRow(QFormLayout* form);
+        void buildDescriptionRow(QFormLayout* form);
+        void buildValueRow(QFormLayout* form);
+        void buildTypeRow(QFormLayout* form);
+        void buildLengthRow(QFormLayout* form);
+        void buildEncodingRow(QFormLayout* form);
+        void connectTypeBehavior();
+
         // --- Pointer chain ---
         void addChainRow(int offset);
 
     private:
-        // 原有成员变量保持不变
+        // --- 基础字段 ---
         QLineEdit* addrEdit = nullptr;
         QLineEdit* descEdit = nullptr;
         QLineEdit* valueEdit = nullptr;
         QComboBox* typeCombo = nullptr;
 
+        // --- Array / String 扩展字段 ---
+        QLabel* lengthLabel = nullptr;
+        QLineEdit* arrayLengthEdit = nullptr;
+
+        QWidget* stringEncodingRow = nullptr;
+        QComboBox* stringEncodingCombo = nullptr;
+
+        // --- Checkboxes ---
         QCheckBox* pointerCheck = nullptr;
         QCheckBox* hexCheck = nullptr;
         QCheckBox* signedCheck = nullptr;
 
+        // --- Pointer chain UI ---
         QWidget* pointerArea = nullptr;
         QGridLayout* chainGrid = nullptr;
+
         QLineEdit* baseAddrEdit = nullptr;
         QLabel* baseExprLabel = nullptr;
 
@@ -63,6 +82,5 @@ namespace tracekit::gui {
         };
         QVector<ChainRowUI> chainRows;
     };
-
 
 } // namespace tracekit::gui
