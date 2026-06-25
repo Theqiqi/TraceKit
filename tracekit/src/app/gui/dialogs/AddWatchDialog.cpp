@@ -356,6 +356,59 @@ namespace tracekit::gui {
 
         return info;
     }
+    void AddWatchDialog::loadFrom(const WatchModel& m)
+    {
+        // --- Address ---
+        addrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16));
+
+        // --- Description ---
+        descEdit->setText(m.description);
+
+        // --- Type ---
+        int typeIdx = typeCombo->findText(m.type);
+        if (typeIdx >= 0) typeCombo->setCurrentIndex(typeIdx);
+
+        // --- Hex / Signed ---
+        hexCheck->setChecked(m.hex);
+        signedCheck->setChecked(m.isSigned);
+
+        // --- Length (QLineEdit, not spin) ---
+        if (m.length > 0)
+            arrayLengthEdit->setText(QString::number(m.length));
+
+        // --- Encoding ---
+        int encIdx = stringEncodingCombo->findText(m.encoding);
+        if (encIdx >= 0) stringEncodingCombo->setCurrentIndex(encIdx);
+
+        // --- Pointer chain ---
+        if (!m.chain.empty()) {
+            // Clear existing chain rows
+            while (!chainRows.isEmpty()) {
+                int last = chainRows.size() - 1;
+                auto& row = chainRows[last];
+                chainGrid->removeWidget(row.decBtn);
+                chainGrid->removeWidget(row.offsetEdit);
+                chainGrid->removeWidget(row.incBtn);
+                chainGrid->removeWidget(row.exprLabel);
+                delete row.decBtn;
+                delete row.offsetEdit;
+                delete row.incBtn;
+                delete row.exprLabel;
+                chainRows.removeLast();
+            }
+
+            // Populate chain from model
+            for (auto off : m.chain)
+                addChainRow(static_cast<int>(off));
+
+            pointerCheck->setChecked(true);
+            baseAddrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16));
+        }
+
+        updatePointerPreview();
+        updateValuePreview();
+    }
+
     void AddWatchDialog::updatePointerPreview()
     {
         if (!pointerCheck || !pointerCheck->isChecked())

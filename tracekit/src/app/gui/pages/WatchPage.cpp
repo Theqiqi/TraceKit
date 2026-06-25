@@ -150,6 +150,25 @@ namespace tracekit::gui {
         }
 
         // ============================
+        // Address column → edit watch (reuse AddWatchDialog)
+        // ============================
+        if (col == 2)
+        {
+            const WatchModel& m = viewModel->item(row);
+
+            AddWatchDialog dlg(this);
+            dlg.loadFrom(m);
+
+            if (dlg.exec() != QDialog::Accepted)
+                return;
+
+            WatchInfo info = dlg.result();
+            viewModel->applyEdit(row, info);
+
+            return;
+        }
+
+        // ============================
         // Type column → change type + format
         // ============================
         if (col == 3)

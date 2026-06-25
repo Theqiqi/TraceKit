@@ -14,12 +14,15 @@
 
 namespace tracekit::gui {
 
+    struct WatchModel;
+
     class AddWatchDialog : public QDialog {
         Q_OBJECT
     public:
         explicit AddWatchDialog(QWidget* parent = nullptr);
 
         WatchInfo result() const;
+        void loadFrom(const WatchModel& m);
 
     private slots:
         void onPointerToggled(bool checked);

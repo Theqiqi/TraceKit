@@ -182,6 +182,33 @@ namespace tracekit::gui {
     }
 
     // ============================
+    // Apply Edit (reuse AddWatchDialog as editor)
+    // ============================
+    void WatchViewModel::applyEdit(int index, const WatchInfo& info)
+    {
+        if (index < 0 || index >= m_items.size())
+            return;
+
+        auto& m = m_items[index];
+
+        m.description = info.description.isEmpty() ? info.baseAddress : info.description;
+        m.type        = info.type.isEmpty() ? QStringLiteral("4 Bytes") : info.type;
+        m.hex         = info.hex;
+        m.isSigned    = info.isSigned;
+        m.length      = info.length;
+        m.encoding    = info.encoding;
+
+        bool ok = false;
+        m.baseAddr    = info.baseAddress.toULongLong(&ok, 16);
+        m.chain       = info.chain;
+        m.resolvedAddr = m.baseAddr;
+
+        m.address = QStringLiteral("0x%1").arg(m.baseAddr, 0, 16).toUpper();
+
+        refresh();
+    }
+
+    // ============================
     // Refresh all items
     // ============================
     void WatchViewModel::refresh()

@@ -46,6 +46,7 @@ namespace tracekit::gui {
                                    int length, const QString& encoding);
         void requestChangeDescription(int index, const QString& desc);
         void confirmAddWatch(const WatchInfo& info);
+        void applyEdit(int index, const WatchInfo& info);
 
     signals:
         void addWatchDialogRequested();
