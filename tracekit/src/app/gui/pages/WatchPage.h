@@ -1,24 +1,51 @@
 #pragma once
 #include <QWidget>
-#include <QLabel>
+#include <QTableView>
 #include <QVBoxLayout>
+#include <QTimer>
+
+#include "viewmodels/WatchViewModel.h"
+#include "viewmodels/WatchTableModel.h"
 
 namespace tracekit::gui {
 
-    /// Stub — will show watch expressions for attached process
-    class WatchPage : public QWidget
-    {
+    class WatchPage : public QWidget {
         Q_OBJECT
     public:
-        explicit WatchPage(QWidget* parent = nullptr)
-            : QWidget(parent)
-        {
-            auto* layout = new QVBoxLayout(this);
-            auto* label = new QLabel("Watch — attach a process to begin", this);
-            label->setAlignment(Qt::AlignCenter);
-            layout->addWidget(label);
-            setLayout(layout);
-        }
+        explicit WatchPage(QWidget* parent = nullptr);
+
+        // ✔ Page 不接触 Session
+        // ✔ MainWindow 会调用 viewModel->setSession()
+        WatchViewModel* getViewModel() const { return viewModel; }
+
+    private slots:
+        void onContextMenu(const QPoint& pos);
+
+        // Add Watch Dialog
+        void showAddWatchDialog();
+
+    private:
+        // UI setup
+        void setupTable();
+        void setupTimer();
+        void setupAddWatchFlow();
+        void setupLayout();
+
+        // Context menu builders
+        void buildAddWatchAction(QMenu& menu);
+        void buildToggleAction(QMenu& menu, int row);
+        void buildRemoveAction(QMenu& menu, int row);
+        void buildCopyActions(QMenu& menu, int row);
+
+        // Helpers
+        void copyCellToClipboard(int row, int col);
+
+    private:
+        WatchViewModel* viewModel = nullptr;
+        WatchTableModel* tableModel = nullptr;
+
+        QTableView* tableView = nullptr;
+        QTimer* refreshTimer = nullptr;
     };
 
 } // namespace tracekit::gui

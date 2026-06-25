@@ -3,23 +3,24 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include "viewmodels/HexViewModel.h"
+#include "session/SessionTypes.h"   // using Session = Win32Session;
 
 namespace tracekit::gui {
 
-class HexPage : public QWidget {
-    Q_OBJECT
-public:
-    explicit HexPage(QWidget* parent = nullptr);
+    class HexPage : public QWidget {
+        Q_OBJECT
+    public:
+        explicit HexPage(QWidget* parent = nullptr);
 
-    void setSession(tracekit::Win32Session* session);
-    void jumpTo(uintptr_t addr);
+        void jumpTo(uintptr_t addr);
+        HexViewModel* getViewModel() const { return viewModel; };
 
-private slots:
-    void render();
+    private slots:
+        void render();
 
-private:
-    HexViewModel* viewModel = nullptr;
-    QTableWidget* table = nullptr;
-};
+    private:
+        HexViewModel* viewModel = nullptr;
+        QTableWidget* table = nullptr;
+    };
 
 } // namespace tracekit::gui

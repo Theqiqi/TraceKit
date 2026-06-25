@@ -6,15 +6,18 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Concurrent)
 
 add_executable(TraceKit
     main.cpp
-    mainwindow.cpp
+    mainwindow.cpp 
     viewmodels/ProcessViewModel.cpp
     viewmodels/ModuleViewModel.cpp
     viewmodels/HexViewModel.cpp
+    viewmodels/WatchViewModel.cpp
+    viewmodels/WatchTableModel.cpp
     pages/ProcessPage.cpp
     pages/DisassemblyPage.cpp
     pages/ModulePage.cpp
     pages/HexPage.cpp
     pages/WatchPage.cpp
+    dialogs/AddWatchDialog.cpp
 )
 
 target_include_directories(TraceKit PRIVATE

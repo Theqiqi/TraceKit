@@ -193,11 +193,5 @@ namespace tracekit::gui {
         QApplication::clipboard()->setText(text);
     }
 
-    void ModulePage::setSession(tracekit::Win32Session* session)
-    {
-        viewModel->setSession(session);
-        viewModel->refresh();
-        updateCount();
-    }
 
 } // namespace tracekit::gui

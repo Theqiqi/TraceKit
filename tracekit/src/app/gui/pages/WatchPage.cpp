@@ -1,1 +1,150 @@
 #include "WatchPage.h"
+#include "widgets/TableStyleHelper.h"
+#include "dialogs/AddWatchDialog.h"
+#include <QMenu>
+#include <QApplication>
+#include <QClipboard>
+
+namespace tracekit::gui {
+
+    WatchPage::WatchPage(QWidget* parent)
+        : QWidget(parent)
+    {
+        viewModel = new WatchViewModel(this);
+        tableModel = new WatchTableModel(viewModel, this);
+
+        setupTable();
+        setupTimer();
+        setupAddWatchFlow();
+        setupLayout();
+    }
+
+    // =============================
+    // UI Setup
+    // =============================
+    void WatchPage::setupTable()
+    {
+        tableView = new QTableView(this);
+        tableView->setModel(tableModel);
+
+        tableView->setSelectionBehavior(QAbstractItemView::SelectRows);
+        tableView->setSelectionMode(QAbstractItemView::SingleSelection);
+        tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+
+        TableStyleHelper::applyWatchColumns(tableView);
+
+        tableView->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(tableView, &QTableView::customContextMenuRequested,
+            this, &WatchPage::onContextMenu);
+    }
+
+    void WatchPage::setupTimer()
+    {
+        refreshTimer = new QTimer(this);
+        refreshTimer->setInterval(500);
+        connect(refreshTimer, &QTimer::timeout,
+            viewModel, &WatchViewModel::refresh);
+        refreshTimer->start();
+    }
+
+    void WatchPage::setupAddWatchFlow()
+    {
+        connect(viewModel, &WatchViewModel::addWatchDialogRequested,
+            this, &WatchPage::showAddWatchDialog);
+    }
+
+    void WatchPage::setupLayout()
+    {
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(tableView);
+        setLayout(layout);
+    }
+
+    // =============================
+    // Add Watch Dialog
+    // =============================
+    void WatchPage::showAddWatchDialog()
+    {
+        AddWatchDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted)
+            return;
+
+        WatchInfo info = dlg.result();
+        if (!info.baseAddress.isEmpty())
+            viewModel->confirmAddWatch(info);
+    }
+
+    // =============================
+    // Context Menu
+    // =============================
+    void WatchPage::onContextMenu(const QPoint& pos)
+    {
+        QModelIndex index = tableView->indexAt(pos);
+        int row = index.isValid() ? index.row() : -1;
+
+        QMenu menu(this);
+
+        buildAddWatchAction(menu);
+        if (row >= 0) {
+            menu.addSeparator();
+            buildToggleAction(menu, row);
+            buildRemoveAction(menu, row);
+            menu.addSeparator();
+            buildCopyActions(menu, row);
+        }
+
+        menu.exec(tableView->viewport()->mapToGlobal(pos));
+    }
+
+    // =============================
+    // Context Menu Actions
+    // =============================
+    void WatchPage::buildAddWatchAction(QMenu& menu)
+    {
+        QAction* act = menu.addAction("Add Watch...");
+        connect(act, &QAction::triggered,
+            viewModel, &WatchViewModel::requestAddWatch);
+    }
+
+    void WatchPage::buildToggleAction(QMenu& menu, int row)
+    {
+        QAction* act = menu.addAction(
+            viewModel->isActive(row) ? "Deactivate" : "Activate");
+
+        connect(act, &QAction::triggered, this, [this, row] {
+            viewModel->requestToggleActive(row);
+            });
+    }
+
+    void WatchPage::buildRemoveAction(QMenu& menu, int row)
+    {
+        QAction* act = menu.addAction("Remove");
+        connect(act, &QAction::triggered, this, [this, row] {
+            viewModel->requestRemoveWatch(row);
+            });
+    }
+
+    void WatchPage::buildCopyActions(QMenu& menu, int row)
+    {
+        QAction* actCopyAddr = menu.addAction("Copy Address");
+        connect(actCopyAddr, &QAction::triggered, this, [this, row] {
+            copyCellToClipboard(row, 2);
+            });
+
+        QAction* actCopyValue = menu.addAction("Copy Value");
+        connect(actCopyValue, &QAction::triggered, this, [this, row] {
+            copyCellToClipboard(row, 4);
+            });
+    }
+
+    // =============================
+    // Helpers
+    // =============================
+    void WatchPage::copyCellToClipboard(int row, int col)
+    {
+        QModelIndex idx = tableModel->index(row, col);
+        QApplication::clipboard()->setText(idx.data().toString());
+    }
+
+} // namespace tracekit::gui

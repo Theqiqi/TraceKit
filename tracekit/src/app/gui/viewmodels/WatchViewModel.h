@@ -1,0 +1,54 @@
+#pragma once
+#include <QObject>
+#include <QVector>
+#include "models/WatchModel.h"
+#include "session/SessionTypes.h"   // using Session = Win32Session;
+
+namespace tracekit::gui {
+
+    struct WatchInfo {
+        QString description;
+        QString baseAddress;
+        QString type;
+        QVector<uintptr_t> chain;
+        bool hex = true;
+        bool isSigned = false;
+    };
+
+    class WatchViewModel : public QObject {
+        Q_OBJECT
+    public:
+        explicit WatchViewModel(QObject* parent = nullptr);
+
+        // MainWindow 在 attach 后调用
+        void setSession(tracekit::Session* session) { m_session = session; }
+
+        int count() const { return m_items.size(); }
+        const WatchModel& item(int index) const { return m_items[index]; }
+        bool isActive(int index) const { return m_items[index].active; }
+
+    public slots:
+        void requestAddWatch();
+        void requestRemoveWatch(int index);
+        void requestToggleActive(int index);
+        void confirmAddWatch(const WatchInfo& info);
+
+    signals:
+        void addWatchDialogRequested();
+        void updated();
+
+    public:
+        void refresh();
+
+    private:
+        void evaluateItem(WatchModel& item);
+        uint64_t readValue(uintptr_t addr, int byteSize);
+        int typeByteSize(const QString& type) const;
+        QString formatValue(uint64_t raw, const WatchModel& item) const;
+
+    private:
+        tracekit::Session* m_session = nullptr;   // 统一 Session 类型
+        QVector<WatchModel> m_items;
+    };
+
+} // namespace tracekit::gui

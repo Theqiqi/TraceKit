@@ -12,18 +12,17 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include "viewmodels/ModuleViewModel.h"
+#include "session/SessionTypes.h"   // using Session = Win32Session;
 
 namespace tracekit::gui {
 
-    class ModulePage : public QWidget
-    {
+    class ModulePage : public QWidget {
         Q_OBJECT
 
     public:
         explicit ModulePage(QWidget* parent = nullptr);
 
-        /// 绑定 Session 并刷新模块列表
-        void setSession(tracekit::Win32Session* session);
+        ModuleViewModel* getViewModel() const { return viewModel; }
 
     signals:
         void dumpModule(const QString& path);
@@ -48,13 +47,11 @@ namespace tracekit::gui {
         ModuleViewModel* viewModel = nullptr;
         QSortFilterProxyModel* proxyModel = nullptr;
 
-        // Toolbar
         QWidget* toolbar = nullptr;
         QComboBox* filterColumnCombo = nullptr;
         QLineEdit* filterEdit = nullptr;
         QLabel* countLabel = nullptr;
 
-        // Context menu
         QMenu* contextMenu = nullptr;
         QMenu* copyMenu = nullptr;
 

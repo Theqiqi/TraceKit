@@ -17,5 +17,6 @@ using Win32Session = DebugSession<Win32Runtime>;
 // 远程调试会话
 // #include "backend/RemoteRuntime/RemoteRuntime.h"
 // using RemoteSession = DebugSession<RemoteRuntime>;
+using  Session = Win32Session;
 
 } // namespace tracekit

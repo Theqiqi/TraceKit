@@ -12,6 +12,7 @@ example/
 doc
 .out
 assets
+.*/
 
 # Prerequisites
 *.d

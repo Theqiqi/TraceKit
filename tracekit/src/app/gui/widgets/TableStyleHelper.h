@@ -51,6 +51,40 @@ namespace tracekit::gui {
         }
 
         // ============================
+        // Watch Page Columns
+        // ============================
+        static void applyWatchColumns(QTableView* tableView)
+        {
+            auto* header = tableView->horizontalHeader();
+
+            // 0: Active — checkbox, narrow but resizable
+            header->setSectionResizeMode(0, QHeaderView::Interactive);
+            tableView->setColumnWidth(0, 30);
+
+            // 1: Description — fills remaining space (like Module's Path)
+            header->setSectionResizeMode(1, QHeaderView::Stretch);
+
+            // 2: Address — resizable
+            header->setSectionResizeMode(2, QHeaderView::Interactive);
+            tableView->setColumnWidth(2, 140);
+
+            // 3: Type — resizable
+            header->setSectionResizeMode(3, QHeaderView::Interactive);
+            tableView->setColumnWidth(3, 80);
+
+            // 4: Value — resizable
+            header->setSectionResizeMode(4, QHeaderView::Interactive);
+            tableView->setColumnWidth(4, 180);
+
+            // Enable multi-line tooltip + tail truncation
+            tableView->setItemDelegate(new MultiLineTooltipDelegate(tableView));
+
+            // Scroll policy
+            tableView->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+            tableView->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        }
+
+        // ============================
         // Module Page Columns
         // ============================
         static void applyModuleColumns(QTableView* tableView)
