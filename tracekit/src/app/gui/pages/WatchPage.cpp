@@ -127,6 +127,29 @@ namespace tracekit::gui {
         }
 
         // ============================
+        // Description column → edit description
+        // ============================
+        if (col == 1)
+        {
+            QString current = index.data(Qt::DisplayRole).toString();
+
+            bool ok = false;
+            QString text = QInputDialog::getText(
+                this,
+                tr("Edit Description"),
+                tr("New description:"),
+                QLineEdit::Normal,
+                current,
+                &ok
+            );
+
+            if (ok)
+                viewModel->requestChangeDescription(row, text);
+
+            return;
+        }
+
+        // ============================
         // Type column → change type + format
         // ============================
         if (col == 3)

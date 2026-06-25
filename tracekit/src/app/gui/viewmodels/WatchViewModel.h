@@ -44,6 +44,7 @@ namespace tracekit::gui {
         void requestChangeTypeFull(int index, const QString& type,
                                    bool hex, bool isSigned,
                                    int length, const QString& encoding);
+        void requestChangeDescription(int index, const QString& desc);
         void confirmAddWatch(const WatchInfo& info);
 
     signals:

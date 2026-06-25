@@ -137,6 +137,17 @@ namespace tracekit::gui {
         refresh();
     }
 
+    void WatchViewModel::requestChangeDescription(int index, const QString& desc)
+    {
+        if (index < 0 || index >= m_items.size())
+            return;
+
+        m_items[index].description = desc;
+
+        // description doesn't affect read logic, just refresh UI
+        emit updated();
+    }
+
     // ============================
     // Add Watch
     // ============================
