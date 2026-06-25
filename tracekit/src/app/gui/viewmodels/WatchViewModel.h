@@ -10,10 +10,15 @@ namespace tracekit::gui {
         QString description;
         QString baseAddress;
         QString type;
-        QVector<uintptr_t> chain;
+        std::vector<uintptr_t> chain;   // ✅ 改成 std::vector
         bool hex = true;
         bool isSigned = false;
+
+        int length = 0;
+        QString encoding;
     };
+
+
 
     class WatchViewModel : public QObject {
         Q_OBJECT
@@ -21,11 +26,12 @@ namespace tracekit::gui {
         explicit WatchViewModel(QObject* parent = nullptr);
 
         // MainWindow 在 attach 后调用
-        void setSession(tracekit::Session* session) { m_session = session; }
+        void setSession(tracekit::Session* session) { m_session = session; };
 
-        int count() const { return m_items.size(); }
-        const WatchModel& item(int index) const { return m_items[index]; }
-        bool isActive(int index) const { return m_items[index].active; }
+        tracekit::Session* session() const { return m_session; };
+        int count() const { return m_items.size(); };
+        const WatchModel& item(int index) const { return m_items[index]; };
+        bool isActive(int index) const { return m_items[index].active; };
 
     public slots:
         void requestAddWatch();

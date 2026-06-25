@@ -39,21 +39,27 @@ namespace tracekit::gui {
     {
         WatchModel m;
 
+        // --- 基础字段 ---
         m.active = false;
         m.description = info.description.isEmpty() ? info.baseAddress : info.description;
         m.type = info.type.isEmpty() ? QStringLiteral("4 Bytes") : info.type;
         m.hex = info.hex;
         m.isSigned = info.isSigned;
 
+        // --- 地址与指针链 ---
         bool ok = false;
         m.baseAddr = info.baseAddress.toULongLong(&ok, 16);
         m.chain = info.chain;
 
-        // 初始地址显示（未解链）
-        m.address = QStringLiteral("0x%1").arg(m.baseAddr, 0, 16).toUpper();
+        // --- String / AOB 扩展 ---
+        m.length = info.length;          // 新增：长度
+        m.encoding = info.encoding;      // 新增：编码（String 专用）
 
+        // --- 初始显示 ---
+        m.address = QStringLiteral("0x%1").arg(m.baseAddr, 0, 16).toUpper();
         m.value = QStringLiteral("??");
 
+        // --- 加入列表并刷新 ---
         m_items.push_back(m);
         refresh();
     }
@@ -66,19 +72,22 @@ namespace tracekit::gui {
         if (!m_session)
             return;
 
-        for (auto& m : m_items) {
-
-            // inactive 项不读取内存
-            if (!m.active) {
-                m.value = QStringLiteral("??");
-                continue;
-            }
-
+        for (auto& m : m_items)
+        {
+            // 1. 永远读取
             evaluateItem(m);
+
+            // 2. 如果 active = true，则写回冻结值
+            if (m.active)
+            {
+                uint64_t raw = readValue(m.baseAddr, typeByteSize(m.type));
+                m_session->Ctx().Memory().Write(m.baseAddr, raw);
+            }
         }
 
         emit updated();
     }
+
 
     // ============================
     // Evaluate one watch item
@@ -86,79 +95,109 @@ namespace tracekit::gui {
     void WatchViewModel::evaluateItem(WatchModel& m)
     {
         auto& mem = m_session->Ctx().Memory();
+        auto& pointer = m_session->Pointer();
 
+        // -----------------------------------------
+        // 0. 基础检查
+        // -----------------------------------------
         if (m.baseAddr == 0) {
-            m.value = QStringLiteral("Invalid");
+            m.value = "Invalid";
             return;
         }
 
-        uintptr_t addr = m.baseAddr;
+        // -----------------------------------------
+        // 1. 使用 PointerSystem 解析指针链
+        // -----------------------------------------
+        PointerComponent comp;
+        comp.base = m.baseAddr;
 
-        // Pointer chain
-        for (uintptr_t off : m.chain) {
-            uintptr_t next = 0;
-            if (!mem.Read(addr + off, next)) {
-                m.value = QStringLiteral("??");
+        comp.offsets.clear();
+        comp.offsets.reserve(m.chain.size());
+        for (auto off : m.chain)
+            comp.offsets.push_back(static_cast<int>(off));
+
+        comp.valid = false;
+
+
+        if (!pointer.Resolve(comp)) {
+            m.value = "??";
+            return;
+        }
+
+        uintptr_t addr = comp.result;
+        m.address = QString("0x%1").arg(addr, 0, 16).toUpper();
+
+        // -----------------------------------------
+        // 2. String
+        // -----------------------------------------
+        if (m.type == "String")
+        {
+            int len = (m.length > 0 ? m.length : 64);
+
+            QByteArray buf;
+            buf.resize(len * 4); // UTF‑8 worst case
+
+            if (!mem.ReadRaw(addr, buf.data(), buf.size())) {
+                m.value = "??";
                 return;
             }
-            addr = next;
-            if (addr == 0) {
-                m.value = QStringLiteral("nullptr");
-                return;
-            }
-        }
 
-        // 最终地址
-        m.address = QStringLiteral("0x%1").arg(addr, 0, 16).toUpper();
-
-        // ============================
-        // String
-        // ============================
-        if (m.type == QStringLiteral("String")) {
-            char buf[65] = {};
-            for (int i = 0; i < 64; ++i) {
-                uint8_t ch = 0;
-                if (!mem.Read(addr + i, ch) || ch == 0)
-                    break;
-                buf[i] = static_cast<char>(ch);
+            if (m.encoding == "Unicode (UTF-16)") {
+                m.value = QString::fromUtf16(
+                    reinterpret_cast<const char16_t*>(buf.constData()),
+                    len
+                );
             }
-            m.value = QString::fromUtf8(buf);
+            else if (m.encoding == "UTF-8") {
+                m.value = QString::fromUtf8(buf.constData(), buf.size());
+            }
+            else { // ANSI / Codepage
+                m.value = QString::fromLocal8Bit(buf.constData(), buf.size());
+            }
+
             return;
         }
 
-        // ============================
-        // Array of Byte
-        // ============================
-        if (m.type == QStringLiteral("Array of Byte")) {
-            uint8_t bytes[8] = {};
-            for (int i = 0; i < 8; ++i)
-                mem.Read(addr + i, bytes[i]);
+        // -----------------------------------------
+        // 3. Array of Byte
+        // -----------------------------------------
+        if (m.type == "Array of Byte")
+        {
+            int len = (m.length > 0 ? m.length : 8);
 
-            m.value = QStringLiteral("%1 %2 %3 %4 %5 %6 %7 %8")
-                .arg(bytes[0], 2, 16, QLatin1Char('0'))
-                .arg(bytes[1], 2, 16, QLatin1Char('0'))
-                .arg(bytes[2], 2, 16, QLatin1Char('0'))
-                .arg(bytes[3], 2, 16, QLatin1Char('0'))
-                .arg(bytes[4], 2, 16, QLatin1Char('0'))
-                .arg(bytes[5], 2, 16, QLatin1Char('0'))
-                .arg(bytes[6], 2, 16, QLatin1Char('0'))
-                .arg(bytes[7], 2, 16, QLatin1Char('0'));
+            QByteArray bytes;
+            bytes.resize(len);
+
+            mem.ReadRaw(addr, bytes.data(), len);
+
+            QStringList parts;
+            for (int i = 0; i < len; ++i)
+                parts << QString("%1").arg(
+                    static_cast<uint8_t>(bytes[i]),
+                    2, 16, QLatin1Char('0')
+                );
+
+            m.value = parts.join(" ").toUpper();
             return;
         }
 
-        // ============================
-        // Numeric types
-        // ============================
+        // -----------------------------------------
+        // 4. Numeric types
+        // -----------------------------------------
         int byteSize = typeByteSize(m.type);
         uint64_t raw = readValue(addr, byteSize);
 
+        // 这里用模板 Read(addr, T&) 的版本
         if (raw == 0 && !mem.Read(addr, raw)) {
-            m.value = QStringLiteral("??");
+            m.value = "??";
             return;
         }
 
         m.value = formatValue(raw, m);
     }
+
+
+
 
     // ============================
     // Helpers

@@ -14,6 +14,9 @@ namespace tracekit::gui {
         buildCheckRow(main);
         buildPointerArea(main);
         buildButtons(main);
+        connect(addrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+        connect(baseAddrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+
     }
     void AddWatchDialog::buildFormArea(QVBoxLayout* main)
     {
@@ -136,6 +139,9 @@ namespace tracekit::gui {
                     hexCheck->setEnabled(true);
                 }
             });
+        connect(typeCombo, &QComboBox::currentTextChanged,
+            this, &AddWatchDialog::updatePointerPreview);
+
     }
 
     void AddWatchDialog::buildCheckRow(QVBoxLayout* main)
@@ -248,6 +254,9 @@ namespace tracekit::gui {
             });
 
         chainRows.push_back(row);
+        connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+
+
     }
 
     void AddWatchDialog::onPointerToggled(bool checked)
@@ -266,12 +275,16 @@ namespace tracekit::gui {
         baseExprLabel->setHidden(!checked);
         addOffsetBtn->setHidden(!checked);
         removeOffsetBtn->setHidden(!checked);
+        updatePointerPreview();
+
     }
 
     void AddWatchDialog::onAddOffset()
     {
         // 默认添加一个 offset = 0x0
         addChainRow(0);
+        updatePointerPreview();
+
     }
 
     void AddWatchDialog::onRemoveOffset()
@@ -296,21 +309,43 @@ namespace tracekit::gui {
         delete row.exprLabel;
 
         chainRows.removeLast();
+        updatePointerPreview();
+
     }
 
     WatchInfo AddWatchDialog::result() const
     {
         WatchInfo info;
 
+        // --- 基础字段 ---
         info.description = descEdit->text();
         info.baseAddress = addrEdit->text();
         info.type = typeCombo->currentText();
         info.hex = hexCheck->isChecked();
         info.isSigned = signedCheck->isChecked();
 
-        // pointer chain
+        // --- String / AOB 扩展字段 ---
+        if (lengthLabel->isVisible()) {
+            info.length = arrayLengthEdit->text().toInt();
+        }
+        else {
+            info.length = 0; // 使用默认长度
+        }
+
+        if (stringEncodingRow->isVisible()) {
+            info.encoding = stringEncodingCombo->currentText();
+        }
+        else {
+            info.encoding.clear();
+        }
+
+        // --- Pointer chain ---
         if (pointerCheck->isChecked()) {
             info.chain.clear();
+
+            // base address override（pointer 模式下使用 baseAddrEdit）
+            info.baseAddress = baseAddrEdit->text();
+
             for (const auto& row : chainRows) {
                 bool ok = false;
                 uintptr_t off = row.offsetEdit->text().toULongLong(&ok, 16);
@@ -321,6 +356,136 @@ namespace tracekit::gui {
 
         return info;
     }
+    void AddWatchDialog::updatePointerPreview()
+    {
+        if (!pointerCheck || !pointerCheck->isChecked())
+            return;
+        if (!m_vm || !m_vm->session())
+            return;
+
+        auto& session = *m_vm->session();
+        auto& mem = session.Ctx().Memory();
+
+        PointerComponent comp;
+        comp.base = baseAddrEdit->text().toULongLong(nullptr, 16);
+
+        comp.offsets.clear();
+        for (const auto& row : chainRows) {
+            bool ok = false;
+            int off = row.offsetEdit->text().toInt(&ok, 16);
+            if (ok)
+                comp.offsets.push_back(off);
+        }
+
+        // 解析链
+        if (!session.Pointer().Resolve(comp)) {
+            baseExprLabel->setText("-> <invalid>");
+            for (auto& row : chainRows)
+                row.exprLabel->setText("-> <invalid>");
+            valueEdit->setText("??");
+            return;
+        }
+
+        // 显示每一层
+        uintptr_t addr = comp.base;
+        baseExprLabel->setText(QString("-> 0x%1").arg(addr, 0, 16).toUpper());
+
+        for (int i = 0; i < chainRows.size(); ++i) {
+            uintptr_t next = 0;
+            mem.Read(addr + comp.offsets[i], next);
+            addr = next;
+            chainRows[i].exprLabel->setText(QString("-> 0x%1").arg(addr, 0, 16).toUpper());
+        }
+
+        updateValuePreview();
+    }
+
+    void AddWatchDialog::updateValuePreview()
+    {
+        if (!pointerCheck || !pointerCheck->isChecked())
+            return;
+        if (!m_vm || !m_vm->session())
+            return;
+
+        auto& session = *m_vm->session();
+        auto& mem = session.Ctx().Memory();
+
+        // 重新解析链
+        PointerComponent comp;
+        comp.base = baseAddrEdit->text().toULongLong(nullptr, 16);
+
+        for (const auto& row : chainRows) {
+            bool ok = false;
+            int off = row.offsetEdit->text().toInt(&ok, 16);
+            if (ok)
+                comp.offsets.push_back(off);
+        }
+
+        if (!session.Pointer().Resolve(comp)) {
+            valueEdit->setText("??");
+            return;
+        }
+
+        uintptr_t addr = comp.result;
+        QString type = typeCombo->currentText();
+
+        // -----------------------------------------
+        // String（UTF‑8 预览）
+        // -----------------------------------------
+        if (type == "String") {
+            char buf[65] = {};
+            for (int i = 0; i < 64; ++i) {
+                uint8_t ch = 0;
+                if (!mem.Read(addr + i, ch) || ch == 0)
+                    break;
+                buf[i] = (char)ch;
+            }
+            valueEdit->setText(QString::fromUtf8(buf));
+            return;
+        }
+
+        // -----------------------------------------
+        // Array of Byte（使用 ReadRaw）
+        // -----------------------------------------
+        if (type == "Array of Byte") {
+            uint8_t bytes[8] = {};
+            mem.ReadRaw(addr, bytes, 8);   // ⭐ 正确用法
+
+            QString s;
+            for (int i = 0; i < 8; ++i)
+                s += QString("%1 ").arg(bytes[i], 2, 16, QLatin1Char('0'));
+
+            valueEdit->setText(s.trimmed().toUpper());
+            return;
+        }
+
+        // -----------------------------------------
+        // Numeric
+        // -----------------------------------------
+        uint64_t raw = 0;
+        if (!mem.Read(addr, raw)) {
+            valueEdit->setText("??");
+            return;
+        }
+
+        if (type == "Float") {
+            float f;
+            uint32_t lo = (uint32_t)raw;
+            memcpy(&f, &lo, sizeof(f));
+            valueEdit->setText(QString::number(f));
+            return;
+        }
+
+        if (type == "Double") {
+            double d;
+            memcpy(&d, &raw, sizeof(d));
+            valueEdit->setText(QString::number(d));
+            return;
+        }
+
+        valueEdit->setText(QString::number(raw));
+    }
+
 
 
 } // namespace tracekit::gui

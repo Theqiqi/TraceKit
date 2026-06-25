@@ -24,7 +24,8 @@ namespace tracekit::gui {
         bool setData(const QModelIndex& index,          // ← ★ 必须声明
             const QVariant& value,
             int role = Qt::EditRole) override; // Qt 规范默认 EditRole
-
+    public slots:
+        void onUpdated();
     private slots:
         void onViewModelUpdated();
 

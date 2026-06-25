@@ -20,6 +20,9 @@ namespace tracekit::gui {
         setupTimer();
         setupAddWatchFlow();
         setupLayout();
+        connect(viewModel, &WatchViewModel::updated,
+            tableModel, &WatchTableModel::onUpdated);
+
     }
 
     // =============================

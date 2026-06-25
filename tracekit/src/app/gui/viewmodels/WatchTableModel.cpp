@@ -143,5 +143,10 @@ namespace tracekit::gui {
                 index(newCount - 1, columnCount() - 1));
         }
     }
+    void WatchTableModel::onUpdated()
+{
+    beginResetModel();
+    endResetModel();
+}
 
 } // namespace tracekit::gui

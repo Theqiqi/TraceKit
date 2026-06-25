@@ -44,6 +44,9 @@ namespace tracekit::gui {
 
         // --- Pointer chain ---
         void addChainRow(int offset);
+        // --- 实时解析指针链 + 实时显示最终值 ---
+        void updatePointerPreview();
+        void updateValuePreview();
 
     private:
         // --- 基础字段 ---
@@ -81,6 +84,7 @@ namespace tracekit::gui {
             QLabel* exprLabel;
         };
         QVector<ChainRowUI> chainRows;
+        WatchViewModel* m_vm = nullptr;
     };
 
 } // namespace tracekit::gui
