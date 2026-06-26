@@ -4,6 +4,7 @@ namespace tracekit::gui {
 
     AddWatchDialog::AddWatchDialog(QWidget* parent)
         : QDialog(parent)
+        , m_vm(nullptr)
     {
         setWindowTitle("Add Watch");
 
@@ -15,7 +16,9 @@ namespace tracekit::gui {
         buildPointerArea(main);
         buildButtons(main);
         connect(addrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+        connect(addrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
         connect(baseAddrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+        connect(baseAddrEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
 
     }
     void AddWatchDialog::buildFormArea(QVBoxLayout* main)
@@ -73,6 +76,7 @@ namespace tracekit::gui {
 
         lengthLabel->setVisible(false);
         arrayLengthEdit->setVisible(false);
+        connect(arrayLengthEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
 
         form->addRow(lengthLabel, arrayLengthEdit);
     }
@@ -92,6 +96,7 @@ namespace tracekit::gui {
         encLayout->addWidget(stringEncodingCombo);
 
         stringEncodingRow->setVisible(false);
+        connect(stringEncodingCombo, &QComboBox::currentTextChanged, this, &AddWatchDialog::updateValuePreview);
         form->addRow(stringEncodingRow);
     }
     void AddWatchDialog::connectTypeBehavior()
@@ -142,6 +147,8 @@ namespace tracekit::gui {
             });
         connect(typeCombo, &QComboBox::currentTextChanged,
             this, &AddWatchDialog::updatePointerPreview);
+        connect(typeCombo, &QComboBox::currentTextChanged,
+            this, &AddWatchDialog::updateValuePreview);
 
     }
 
@@ -163,6 +170,10 @@ namespace tracekit::gui {
 
         connect(pointerCheck, &QCheckBox::toggled,
             this, &AddWatchDialog::onPointerToggled);
+        connect(hexCheck, &QCheckBox::toggled,
+            this, &AddWatchDialog::updateValuePreview);
+        connect(signedCheck, &QCheckBox::toggled,
+            this, &AddWatchDialog::updateValuePreview);
 
         main->addLayout(row);
     }
@@ -226,7 +237,8 @@ namespace tracekit::gui {
         int gridRow = chainRows.size();
 
         row.decBtn = new QPushButton("-");
-        row.offsetEdit = new QLineEdit(QString("0x%1").arg(offset, 0, 16));
+        row.offsetEdit = new QLineEdit(
+            offset < 0 ? "" : QString("0x%1").arg(offset, 0, 16));
         row.incBtn = new QPushButton("+");
         row.exprLabel = new QLabel("-> ????????");
 
@@ -256,6 +268,7 @@ namespace tracekit::gui {
 
         chainRows.push_back(row);
         connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
+        connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
 
 
     }
@@ -277,11 +290,27 @@ namespace tracekit::gui {
         addOffsetBtn->setHidden(!checked);
         removeOffsetBtn->setHidden(!checked);
 
-        // Keep addrEdit readOnly when pointer mode is active (display-only)
-        addrEdit->setReadOnly(checked);
+        // 核心修复：勾选指针时禁用 addrEdit，取消勾选时恢复
+        addrEdit->setDisabled(checked);
+
+        if (checked) {
+            // ⚠️ 不同步 addrEdit → baseAddrEdit：addrEdit 在 pointer 模式下是最终地址，不是基址
+
+            // ⭐ 如果没有偏移行，自动加一行（留空，等待用户输入）
+            if (chainRows.isEmpty())
+                addChainRow(-1);
+        }
+        else {
+            // 取消勾选指针时：恢复 addrEdit 的可编辑性
+            addrEdit->setReadOnly(false);
+
+            // 将 baseAddrEdit 的值同步回 addrEdit
+            if (!baseAddrEdit->text().isEmpty())
+                addrEdit->setText(baseAddrEdit->text());
+        }
 
         updatePointerPreview();
-
+        updateValuePreview();
     }
 
     void AddWatchDialog::onAddOffset()
@@ -331,7 +360,7 @@ namespace tracekit::gui {
         }
 
         // --- Address ---
-        info.baseAddress = addrEdit->text();
+        // baseAddress is set below in the pointer/non-pointer branch
         info.type = typeCombo->currentText();
         info.hex = hexCheck->isChecked();
         info.isSigned = signedCheck->isChecked();
@@ -355,7 +384,7 @@ namespace tracekit::gui {
         if (pointerCheck->isChecked()) {
             info.chain.clear();
 
-            // base address override（pointer 模式下使用 baseAddrEdit）
+            // ⭐ pointer 模式下：基址来自 baseAddrEdit，而不是 addrEdit
             info.baseAddress = baseAddrEdit->text();
 
             for (const auto& row : chainRows) {
@@ -364,6 +393,10 @@ namespace tracekit::gui {
                 if (ok)
                     info.chain.push_back(off);
             }
+        }
+        else {
+            // 非 pointer 模式：基址来自 addrEdit
+            info.baseAddress = addrEdit->text();
         }
 
         return info;
@@ -397,10 +430,11 @@ namespace tracekit::gui {
             // Pointer mode: addrEdit shows resolved address (display-only),
             // baseAddrEdit shows base address (disabled)
 
-            addrEdit->setText(QString("0x%1").arg(m.resolvedAddr, 0, 16).toUpper());
+            addrEdit->setText(QStringLiteral("0x") + QString::number(m.resolvedAddr, 16).toUpper());
             addrEdit->setReadOnly(true);
 
-            baseAddrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16).toUpper());
+            baseAddrEdit->setText(m.baseAddress);
+
             baseAddrEdit->setEnabled(false);
 
             // Clear existing chain rows
@@ -432,7 +466,7 @@ namespace tracekit::gui {
             if (m.baseAddr == 0)
                 addrEdit->setText("");
             else
-                addrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16).toUpper());
+                addrEdit->setText(QStringLiteral("0x") + QString::number(m.baseAddr, 16).toUpper());
 
             addrEdit->setReadOnly(false);
         }
@@ -441,135 +475,118 @@ namespace tracekit::gui {
         updateValuePreview();
     }
 
+    // --- Helper: parse hex address string, stripping optional "0x" prefix ---
+    static uintptr_t parseHexAddr(const QString& s, bool* ok)
+    {
+        QString trimmed = s.trimmed();
+        if (trimmed.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive))
+            trimmed = trimmed.mid(2);
+        return trimmed.toULongLong(ok, 16);
+    }
+
     void AddWatchDialog::updatePointerPreview()
     {
         if (!pointerCheck || !pointerCheck->isChecked())
             return;
-        if (!m_vm || !m_vm->session())
-            return;
 
-        auto& session = *m_vm->session();
-        auto& mem = session.Ctx().Memory();
+        bool okBase = false;
+        uintptr_t base = parseHexAddr(baseAddrEdit->text(), &okBase);
 
-        PointerComponent comp;
-        comp.base = baseAddrEdit->text().toULongLong(nullptr, 16);
-
-        comp.offsets.clear();
-        for (const auto& row : chainRows) {
-            bool ok = false;
-            int off = row.offsetEdit->text().toInt(&ok, 16);
-            if (ok)
-                comp.offsets.push_back(off);
+        // Module base display (from ViewModel, not direct session access)
+        QString modBaseStr = QStringLiteral("????????");
+        if (m_vm) {
+            uintptr_t modBase = m_vm->getModuleBase();
+            if (modBase != 0)
+                modBaseStr = QString::number(modBase, 16).toUpper();
         }
 
-        // 解析链
-        if (!session.Pointer().Resolve(comp)) {
-            baseExprLabel->setText("-> <invalid>");
-            for (auto& row : chainRows)
-                row.exprLabel->setText("-> <invalid>");
-            valueEdit->setText("??");
-            return;
+        QString baseStr = okBase
+            ? QString::number(base, 16).toUpper()
+            : QStringLiteral("????????");
+
+        baseExprLabel->setText(modBaseStr + QStringLiteral(" | ->") + baseStr);
+
+        // Address calculator mode: each row = previous + offset (no memory read)
+        uintptr_t current = base;
+        bool chainBroken = !okBase;
+
+        for (int i = 0; i < chainRows.size(); ++i)
+        {
+            auto& row = chainRows[i];
+
+            bool okOff = false;
+            uintptr_t off = parseHexAddr(row.offsetEdit->text(), &okOff);
+
+            if (chainBroken) {
+                row.exprLabel->setText(QStringLiteral("???????? + ???????? = ????????"));
+                continue;
+            }
+
+            if (!okOff) {
+                row.exprLabel->setText(
+                    QString::number(current, 16).toUpper() +
+                    QStringLiteral(" + ? = ????????"));
+                chainBroken = true;
+                continue;
+            }
+
+            uintptr_t result = current + off;
+
+            row.exprLabel->setText(
+                QString::number(current, 16).toUpper() +
+                QStringLiteral(" + ") +
+                QString::number(off, 16).toUpper() +
+                QStringLiteral(" = ") +
+                QString::number(result, 16).toUpper()
+            );
+
+            current = result;
         }
 
-        // 显示每一层
-        uintptr_t addr = comp.base;
-        baseExprLabel->setText(QString("-> 0x%1").arg(addr, 0, 16).toUpper());
-
-        for (int i = 0; i < chainRows.size(); ++i) {
-            uintptr_t next = 0;
-            mem.Read(addr + comp.offsets[i], next);
-            addr = next;
-            chainRows[i].exprLabel->setText(QString("-> 0x%1").arg(addr, 0, 16).toUpper());
-        }
-
-        updateValuePreview();
+        // Final address display on addrEdit
+        addrEdit->setText(
+            chainBroken && !okBase
+            ? QStringLiteral("????????")
+            : QString::number(current, 16).toUpper()
+        );
     }
 
     void AddWatchDialog::updateValuePreview()
     {
-        if (!pointerCheck || !pointerCheck->isChecked())
-            return;
-        if (!m_vm || !m_vm->session())
-            return;
-
-        auto& session = *m_vm->session();
-        auto& mem = session.Ctx().Memory();
-
-        // 重新解析链
-        PointerComponent comp;
-        comp.base = baseAddrEdit->text().toULongLong(nullptr, 16);
-
-        for (const auto& row : chainRows) {
-            bool ok = false;
-            int off = row.offsetEdit->text().toInt(&ok, 16);
-            if (ok)
-                comp.offsets.push_back(off);
-        }
-
-        if (!session.Pointer().Resolve(comp)) {
-            valueEdit->setText("??");
+        if (!m_vm) {
+            valueEdit->setText(QStringLiteral("??"));
             return;
         }
 
-        uintptr_t addr = comp.result;
-        QString type = typeCombo->currentText();
+        WatchModel temp;
 
-        // -----------------------------------------
-        // String（UTF‑8 预览）
-        // -----------------------------------------
-        if (type == "String") {
-            char buf[65] = {};
-            for (int i = 0; i < 64; ++i) {
-                uint8_t ch = 0;
-                if (!mem.Read(addr + i, ch) || ch == 0)
-                    break;
-                buf[i] = (char)ch;
+        // 非 pointer 模式
+        if (!pointerCheck->isChecked()) {
+            temp.baseAddr = parseHexAddr(addrEdit->text(), nullptr);
+        }
+        else {
+            temp.baseAddr = parseHexAddr(baseAddrEdit->text(), nullptr);
+
+            temp.chain.clear();
+            for (const auto& row : chainRows) {
+                bool ok = false;
+                uintptr_t off = parseHexAddr(row.offsetEdit->text(), &ok);
+                if (ok) temp.chain.push_back(off);
             }
-            valueEdit->setText(QString::fromUtf8(buf));
-            return;
         }
 
-        // -----------------------------------------
-        // Array of Byte（使用 ReadRaw）
-        // -----------------------------------------
-        if (type == "Array of Byte") {
-            uint8_t bytes[8] = {};
-            mem.ReadRaw(addr, bytes, 8);   // ⭐ 正确用法
+        temp.type = typeCombo->currentText();
+        temp.hex = hexCheck->isChecked();
+        temp.isSigned = signedCheck->isChecked();
+        temp.length = arrayLengthEdit->text().toInt();
+        temp.encoding = stringEncodingCombo->currentText();
 
-            QString s;
-            for (int i = 0; i < 8; ++i)
-                s += QString("%1 ").arg(bytes[i], 2, 16, QLatin1Char('0'));
+        // Delegate all business logic to ViewModel
+        m_vm->evaluateItem(temp);
 
-            valueEdit->setText(s.trimmed().toUpper());
-            return;
-        }
-
-        // -----------------------------------------
-        // Numeric
-        // -----------------------------------------
-        uint64_t raw = 0;
-        if (!mem.Read(addr, raw)) {
-            valueEdit->setText("??");
-            return;
-        }
-
-        if (type == "Float") {
-            float f;
-            uint32_t lo = (uint32_t)raw;
-            memcpy(&f, &lo, sizeof(f));
-            valueEdit->setText(QString::number(f));
-            return;
-        }
-
-        if (type == "Double") {
-            double d;
-            memcpy(&d, &raw, sizeof(d));
-            valueEdit->setText(QString::number(d));
-            return;
-        }
-
-        valueEdit->setText(QString::number(raw));
+        valueEdit->setText(temp.value);
     }
+
 
 
 

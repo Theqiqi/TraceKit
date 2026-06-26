@@ -55,8 +55,11 @@ namespace tracekit::gui {
     public:
         void refresh();
 
-    private:
+        // ---- Reused by AddWatchDialog for live value preview (business logic, not View) ----
         void evaluateItem(WatchModel& item);
+        uintptr_t getModuleBase() const;
+
+    private:
         uint64_t readValue(uintptr_t addr, int byteSize);
         int typeByteSize(const QString& type) const;
         QString formatValue(uint64_t raw, const WatchModel& item) const;

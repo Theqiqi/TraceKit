@@ -1,6 +1,6 @@
 #pragma once
 #include <QString>
-#include <QVector>
+#include <vector>
 
 namespace tracekit::gui {
 
@@ -8,23 +8,24 @@ namespace tracekit::gui {
         bool active = true;
 
         // --- UI 显示 ---
-        QString description;      // 用户描述
-        QString address;          // 最终解析后的地址（0x1234...）
-        QString type;             // "4 Bytes" / "String" / "Array of Byte" ...
-        QString value;            // 显示用值
+        QString description;
+        QString address;
+        QString type;
+        QString value;
 
         // --- 显示格式 ---
-        bool hex = true;          // 是否以 Hex 显示（整数/浮点）
-        bool isSigned = false;    // 是否有符号（整数）
+        bool hex = true;
+        bool isSigned = false;
 
         // --- 指针链 ---
-        uintptr_t baseAddr = 0;      // 基址
-        uintptr_t resolvedAddr = 0;  // 解析后的最终地址（指针链遍历结果）
-        std::vector<uintptr_t> chain; // 指针链偏移
+        QString baseAddress;        // ⭐ 用户输入的基址（字符串）
+        uintptr_t baseAddr = 0;     // 数值形式（用于解析）
+        uintptr_t resolvedAddr = 0; // 最终地址
+        std::vector<uintptr_t> chain;
 
         // --- String / AOB 扩展 ---
-        int length = 0;           // String/AOB 的长度（0 = 使用默认）
-        QString encoding;         // String 的编码（UTF-16 / UTF-8 / ANSI）
+        int length = 0;
+        QString encoding;
     };
 
 } // namespace tracekit::gui

@@ -84,6 +84,7 @@ namespace tracekit::gui {
     void WatchPage::showAddWatchDialog()
     {
         AddWatchDialog dlg(this);
+        dlg.setViewModel(viewModel);
         if (dlg.exec() != QDialog::Accepted)
             return;
 
@@ -157,6 +158,7 @@ namespace tracekit::gui {
             const WatchModel& m = viewModel->item(row);
 
             AddWatchDialog dlg(this);
+            dlg.setViewModel(viewModel);
             dlg.loadFrom(m);
 
             if (dlg.exec() != QDialog::Accepted)

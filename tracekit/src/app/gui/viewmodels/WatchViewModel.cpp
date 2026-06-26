@@ -238,6 +238,11 @@ namespace tracekit::gui {
     // ============================
     void WatchViewModel::evaluateItem(WatchModel& m)
     {
+        if (!m_session) {
+            m.value = QStringLiteral("??");
+            return;
+        }
+
         auto& mem = m_session->Ctx().Memory();
         auto& pointer = m_session->Pointer();
 
@@ -344,6 +349,13 @@ namespace tracekit::gui {
 
 
 
+
+    uintptr_t WatchViewModel::getModuleBase() const
+    {
+        if (!m_session)
+            return 0;
+        return m_session->Ctx().Module().GetMainModule().base;
+    }
 
     // ============================
     // Helpers

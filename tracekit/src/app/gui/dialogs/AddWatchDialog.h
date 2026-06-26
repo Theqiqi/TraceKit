@@ -10,7 +10,7 @@
 #include <QHBoxLayout>
 #include <QFormLayout>
 #include <QVector>
-#include "../viewmodels/WatchViewModel.h"
+#include "viewmodels/WatchViewModel.h"
 
 namespace tracekit::gui {
 
@@ -20,6 +20,8 @@ namespace tracekit::gui {
         Q_OBJECT
     public:
         explicit AddWatchDialog(QWidget* parent = nullptr);
+
+        void setViewModel(WatchViewModel* vm) { m_vm = vm; }
 
         WatchInfo result() const;
         void loadFrom(const WatchModel& m);
