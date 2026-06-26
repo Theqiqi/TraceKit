@@ -157,7 +157,7 @@ namespace tracekit::gui {
 
         // --- 基础字段 ---
         m.active = false;
-        m.description = info.description.isEmpty() ? info.baseAddress : info.description;
+        m.description = info.description;
         m.type = info.type.isEmpty() ? QStringLiteral("4 Bytes") : info.type;
         m.hex = info.hex;
         m.isSigned = info.isSigned;

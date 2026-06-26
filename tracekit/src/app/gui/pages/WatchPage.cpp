@@ -201,15 +201,43 @@ namespace tracekit::gui {
 
         QMenu menu(this);
 
-        buildAddWatchAction(menu);
-        if (row >= 0) {
+        // --- Generic cell actions ---
+        if (index.isValid()) {
+            QAction* copyAct = menu.addAction("Copy");
+            QAction* cutAct  = menu.addAction("Cut");
+            QAction* pasteAct = menu.addAction("Paste");
+
             menu.addSeparator();
-            buildToggleAction(menu, row);
-            buildRemoveAction(menu, row);
-            menu.addSeparator();
-            buildCopyActions(menu, row);
+
+            QAction* jumpHexAct = menu.addAction("Jump to Hex");
+
+            QAction* chosen = menu.exec(tableView->viewport()->mapToGlobal(pos));
+            if (!chosen) return;
+
+            if (chosen == copyAct) {
+                QApplication::clipboard()->setText(index.data().toString());
+                return;
+            }
+            if (chosen == cutAct) {
+                QApplication::clipboard()->setText(index.data().toString());
+                viewModel->requestWriteValue(row, "0");
+                return;
+            }
+            if (chosen == pasteAct) {
+                QString text = QApplication::clipboard()->text();
+                viewModel->requestWriteValue(row, text);
+                return;
+            }
+            if (chosen == jumpHexAct) {
+                uintptr_t addr = viewModel->item(row).resolvedAddr;
+                emit requestJumpToHex(addr);
+                return;
+            }
+            return;
         }
 
+        // --- No cell selected: only Add Watch ---
+        buildAddWatchAction(menu);
         menu.exec(tableView->viewport()->mapToGlobal(pos));
     }
 
@@ -221,46 +249,6 @@ namespace tracekit::gui {
         QAction* act = menu.addAction("Add Watch...");
         connect(act, &QAction::triggered,
             viewModel, &WatchViewModel::requestAddWatch);
-    }
-
-    void WatchPage::buildToggleAction(QMenu& menu, int row)
-    {
-        QAction* act = menu.addAction(
-            viewModel->isActive(row) ? "Deactivate" : "Activate");
-
-        connect(act, &QAction::triggered, this, [this, row] {
-            viewModel->requestToggleActive(row);
-            });
-    }
-
-    void WatchPage::buildRemoveAction(QMenu& menu, int row)
-    {
-        QAction* act = menu.addAction("Remove");
-        connect(act, &QAction::triggered, this, [this, row] {
-            viewModel->requestRemoveWatch(row);
-            });
-    }
-
-    void WatchPage::buildCopyActions(QMenu& menu, int row)
-    {
-        QAction* actCopyAddr = menu.addAction("Copy Address");
-        connect(actCopyAddr, &QAction::triggered, this, [this, row] {
-            copyCellToClipboard(row, 2);
-            });
-
-        QAction* actCopyValue = menu.addAction("Copy Value");
-        connect(actCopyValue, &QAction::triggered, this, [this, row] {
-            copyCellToClipboard(row, 4);
-            });
-    }
-
-    // =============================
-    // Helpers
-    // =============================
-    void WatchPage::copyCellToClipboard(int row, int col)
-    {
-        QModelIndex idx = tableModel->index(row, col);
-        QApplication::clipboard()->setText(idx.data().toString());
     }
 
 } // namespace tracekit::gui

@@ -25,6 +25,9 @@ namespace tracekit::gui {
         // Add Watch Dialog
         void showAddWatchDialog();
 
+    signals:
+        void requestJumpToHex(uintptr_t addr);
+
     private:
         // UI setup
         void setupTable();
@@ -34,12 +37,6 @@ namespace tracekit::gui {
 
         // Context menu builders
         void buildAddWatchAction(QMenu& menu);
-        void buildToggleAction(QMenu& menu, int row);
-        void buildRemoveAction(QMenu& menu, int row);
-        void buildCopyActions(QMenu& menu, int row);
-
-        // Helpers
-        void copyCellToClipboard(int row, int col);
 
     private:
         WatchViewModel* viewModel = nullptr;

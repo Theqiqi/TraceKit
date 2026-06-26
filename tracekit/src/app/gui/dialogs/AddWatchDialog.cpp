@@ -37,13 +37,14 @@ namespace tracekit::gui {
     void AddWatchDialog::buildAddressRow(QFormLayout* form)
     {
         addrEdit = new QLineEdit();
-        addrEdit->setPlaceholderText("0x7FF6ABCD1234");
+        addrEdit->setText("");
+        addrEdit->setPlaceholderText("");
         form->addRow("Address:", addrEdit);
     }
     void AddWatchDialog::buildDescriptionRow(QFormLayout* form)
     {
         descEdit = new QLineEdit();
-        descEdit->setPlaceholderText("No description");
+        descEdit->setText("No Description");
         form->addRow("Description:", descEdit);
     }
     void AddWatchDialog::buildValueRow(QFormLayout* form)
@@ -275,6 +276,10 @@ namespace tracekit::gui {
         baseExprLabel->setHidden(!checked);
         addOffsetBtn->setHidden(!checked);
         removeOffsetBtn->setHidden(!checked);
+
+        // Keep addrEdit readOnly when pointer mode is active (display-only)
+        addrEdit->setReadOnly(checked);
+
         updatePointerPreview();
 
     }
@@ -317,8 +322,15 @@ namespace tracekit::gui {
     {
         WatchInfo info;
 
-        // --- 基础字段 ---
-        info.description = descEdit->text();
+        // --- Description ---
+        // If user cleared the edit box, store "No Description" instead of empty.
+        // This prevents downstream fallback to baseAddress (a common bug).
+        {
+            QString desc = descEdit->text().trimmed();
+            info.description = desc.isEmpty() ? QStringLiteral("No Description") : desc;
+        }
+
+        // --- Address ---
         info.baseAddress = addrEdit->text();
         info.type = typeCombo->currentText();
         info.hex = hexCheck->isChecked();
@@ -358,11 +370,11 @@ namespace tracekit::gui {
     }
     void AddWatchDialog::loadFrom(const WatchModel& m)
     {
-        // --- Address ---
-        addrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16));
-
         // --- Description ---
-        descEdit->setText(m.description);
+        if (m.description.isEmpty())
+            descEdit->setText("No Description");
+        else
+            descEdit->setText(m.description);
 
         // --- Type ---
         int typeIdx = typeCombo->findText(m.type);
@@ -382,6 +394,15 @@ namespace tracekit::gui {
 
         // --- Pointer chain ---
         if (!m.chain.empty()) {
+            // Pointer mode: addrEdit shows resolved address (display-only),
+            // baseAddrEdit shows base address (disabled)
+
+            addrEdit->setText(QString("0x%1").arg(m.resolvedAddr, 0, 16).toUpper());
+            addrEdit->setReadOnly(true);
+
+            baseAddrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16).toUpper());
+            baseAddrEdit->setEnabled(false);
+
             // Clear existing chain rows
             while (!chainRows.isEmpty()) {
                 int last = chainRows.size() - 1;
@@ -397,12 +418,23 @@ namespace tracekit::gui {
                 chainRows.removeLast();
             }
 
-            // Populate chain from model
+            // Populate chain from model BEFORE enabling pointer mode
             for (auto off : m.chain)
                 addChainRow(static_cast<int>(off));
 
+            // Enable pointer mode (triggers onPointerToggled with populated rows)
             pointerCheck->setChecked(true);
-            baseAddrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16));
+        }
+        else {
+            // Plain address mode: addrEdit shows base address (editable)
+            pointerCheck->setChecked(false);
+
+            if (m.baseAddr == 0)
+                addrEdit->setText("");
+            else
+                addrEdit->setText(QString("0x%1").arg(m.baseAddr, 0, 16).toUpper());
+
+            addrEdit->setReadOnly(false);
         }
 
         updatePointerPreview();

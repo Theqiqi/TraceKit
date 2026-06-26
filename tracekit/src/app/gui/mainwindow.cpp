@@ -95,6 +95,12 @@ namespace tracekit {
         tabs->addTab(hexPage, "Hex View");
         tabs->addTab(watchPage, "Watch");
 
+        connect(watchPage, &gui::WatchPage::requestJumpToHex,
+            this, [this](uintptr_t addr) {
+                hexPage->jumpToAddress(addr);
+                tabs->setCurrentWidget(hexPage);
+            });
+
         connect(modulePage, &gui::ModulePage::moduleSelected,
             this, [this](uintptr_t base) {
                 hexPage->jumpTo(base);

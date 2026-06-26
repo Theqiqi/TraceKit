@@ -13,6 +13,7 @@ namespace tracekit::gui {
         explicit HexPage(QWidget* parent = nullptr);
 
         void jumpTo(uintptr_t addr);
+        void jumpToAddress(uintptr_t addr);
         HexViewModel* getViewModel() const { return viewModel; };
 
     private slots:

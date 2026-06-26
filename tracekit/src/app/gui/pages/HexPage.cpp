@@ -28,6 +28,11 @@ namespace tracekit::gui {
         viewModel->setAddress(addr);
     }
 
+    void HexPage::jumpToAddress(uintptr_t addr)
+    {
+        viewModel->setAddress(addr);
+    }
+
     void HexPage::render()
     {
         const auto& rows = viewModel->rows();
