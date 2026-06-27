@@ -556,14 +556,12 @@ namespace tracekit::gui {
         // 收集偏移并计算步骤链（结果已反转，steps[0] 为最顶层偏移）
         auto offsets = collectOffsets();
         PointerChainViewModel chainVM;
-        auto steps = chainVM.compute(base, offsets, m_vm);
-
-        if (!steps.empty() && steps[0].ok) {
-            // 最终地址和最终值仍然从 steps[0] 取（步骤已反转）
-            addrEdit->setText(hex(steps[0].physical));
-            valueEdit->setText(hex(steps[0].deref));
-        }
-        else {
+        auto steps = chainVM.compute(base, offsets, m_vm);        if (!steps.empty()) {
+            const auto& last = steps[0];
+            bool inputValid = last.ok || last.input != 0;  // 自身失败但 input 有效
+            addrEdit->setText(inputValid ? hex(last.physical) : "????????");
+            valueEdit->setText(last.ok ? hex(last.deref) : "????????");
+        } else {
             addrEdit->setText("????????");
             valueEdit->setText("????????");
         }
@@ -588,19 +586,13 @@ namespace tracekit::gui {
             bool hasStep = (ui < stepCount);
             const PointerStep& s = hasStep ? steps[ui] : PointerStep{};
 
-            // 如果 input 为 0 且 ok 为 false，说明输入因前序失败而无效
-            QString in, phy;
-            if (hasStep) {
-                bool inputValid = !(s.input == 0 && !s.ok);
-                in = inputValid ? hex(s.input) : "????????";
-                phy = inputValid ? hex(s.physical) : "????????";
-            } else {
-                in = "????????";
-                phy = "????????";
-            }
+            // 区分"自身失败"（input 有效）vs "继承失败"（input 被置零）
+            bool showAddr = hasStep && (s.ok || (s.input != 0));
 
+            QString in  = showAddr ? hex(s.input)    : "????????";
             QString off = row.offsetEdit->text().trimmed().isEmpty()
                 ? "?" : hex(s.offset);
+            QString phy = showAddr ? hex(s.physical) : "????????";
 
             if (ui == 0) {
                 // 顶层（最后一级偏移）：input + offset = physical

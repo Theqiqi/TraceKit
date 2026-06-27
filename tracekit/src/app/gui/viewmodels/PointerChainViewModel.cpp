@@ -39,9 +39,9 @@ std::vector<PointerStep> PointerChainViewModel::compute(
         forwardSteps.push_back(s);
 
         if (s.ok)
-            current = s.deref;   // 只有成功才更新下一级的 input
+            current = s.deref;
         else
-            current = 0;         // 失败则将后续 input 置为 0，表示无效
+            current = 0;   // 失败后，后续步骤 input 置零，标记无效
     }
 
     // 反转以满足 UI 倒序要求
