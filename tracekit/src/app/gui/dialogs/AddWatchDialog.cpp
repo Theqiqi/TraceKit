@@ -170,10 +170,18 @@ namespace tracekit::gui {
 
         connect(pointerCheck, &QCheckBox::toggled,
             this, &AddWatchDialog::onPointerToggled);
-        connect(hexCheck, &QCheckBox::toggled,
-            this, &AddWatchDialog::updateValuePreview);
-        connect(signedCheck, &QCheckBox::toggled,
-            this, &AddWatchDialog::updateValuePreview);
+        connect(hexCheck, &QCheckBox::toggled, this, [this]() {
+            if (pointerCheck->isChecked())
+                updatePointerPreview();
+            else
+                updateValuePreview();
+        });
+        connect(signedCheck, &QCheckBox::toggled, this, [this]() {
+            if (pointerCheck->isChecked())
+                updatePointerPreview();
+            else
+                updateValuePreview();
+        });
 
         main->addLayout(row);
     }
@@ -573,7 +581,18 @@ namespace tracekit::gui {
             const auto& last = steps[0];
             bool inputValid = last.ok || last.input != 0;  // 自身失败但 input 有效
             addrEdit->setText(inputValid ? hex(last.physical) : "????????");
-            valueEdit->setText(last.ok ? hex(last.deref) : "????????");
+            if (inputValid) {
+                valueEdit->setText(m_vm->computeValue(
+                    last.physical,
+                    typeCombo->currentText(),
+                    hexCheck->isChecked(),
+                    signedCheck->isChecked(),
+                    arrayLengthEdit->text().toInt(),
+                    stringEncodingCombo->currentText()
+                ));
+            } else {
+                valueEdit->setText("????????");
+            }
         } else {
             addrEdit->setText("????????");
             valueEdit->setText("????????");
