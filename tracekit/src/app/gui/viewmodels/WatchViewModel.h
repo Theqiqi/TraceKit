@@ -19,7 +19,6 @@ namespace tracekit::gui {
     };
 
 
-
     class WatchViewModel : public QObject {
         Q_OBJECT
     public:
@@ -28,10 +27,10 @@ namespace tracekit::gui {
         // MainWindow 在 attach 后调用
         void setSession(tracekit::Session* session) { m_session = session; };
 
-        tracekit::Session* session() const { return m_session; };
-        int count() const { return m_items.size(); };
-        const WatchModel& item(int index) const { return m_items[index]; };
-        bool isActive(int index) const { return m_items[index].active; };
+        tracekit::Session* session() const { return m_session; }
+        int count() const { return m_items.size(); }
+        const WatchModel& item(int index) const { return m_items[index]; }
+        bool isActive(int index) const { return m_items[index].active; }
 
     public slots:
         void requestAddWatch();
@@ -58,6 +57,15 @@ namespace tracekit::gui {
         // ---- Reused by AddWatchDialog for live value preview (business logic, not View) ----
         void evaluateItem(WatchModel& item);
         uintptr_t getModuleBase() const;
+        uintptr_t readPointerValue(uintptr_t addr, bool* ok = nullptr) const;
+
+        // ---- ViewModel API for AddWatchDialog (pure computation, returns result) ----
+        QString computeValue(uintptr_t baseAddr, const QString& type,
+                             bool hex, bool isSigned,
+                             int length, const QString& encoding);
+
+        // ---- Hex address parsing utility (moved from AddWatchDialog) ----
+        static uintptr_t parseHexAddr(const QString& s, bool* ok = nullptr);
 
     private:
         uint64_t readValue(uintptr_t addr, int byteSize);

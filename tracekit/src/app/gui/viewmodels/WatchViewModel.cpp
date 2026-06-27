@@ -349,12 +349,60 @@ namespace tracekit::gui {
 
 
 
+    uintptr_t WatchViewModel::readPointerValue(uintptr_t addr, bool* ok) const
+    {
+        if (!m_session) {
+            if (ok) *ok = false;
+            return 0;
+        }
+
+        auto& mem = m_session->Ctx().Memory();
+        uintptr_t out = 0;
+
+        if (!mem.Read(addr, out)) {
+            if (ok) *ok = false;
+            return 0;
+        }
+
+        if (ok) *ok = true;
+        return out;
+    }
 
     uintptr_t WatchViewModel::getModuleBase() const
     {
         if (!m_session)
             return 0;
         return m_session->Ctx().Module().GetMainModule().base;
+    }
+
+    uintptr_t WatchViewModel::parseHexAddr(const QString& s, bool* ok)
+    {
+        QString trimmed = s.trimmed();
+        if (trimmed.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive))
+            trimmed = trimmed.mid(2);
+        return trimmed.toULongLong(ok, 16);
+    }
+
+    // ============================
+    // ViewModel API for AddWatchDialog
+    // ============================
+    QString WatchViewModel::computeValue(uintptr_t baseAddr, const QString& type,
+                                          bool hex, bool isSigned,
+                                          int length, const QString& encoding)
+    {
+        if (!m_session || baseAddr == 0)
+            return QStringLiteral("??");
+
+        WatchModel temp;
+        temp.baseAddr = baseAddr;
+        temp.type = type;
+        temp.hex = hex;
+        temp.isSigned = isSigned;
+        temp.length = length;
+        temp.encoding = encoding;
+
+        evaluateItem(temp);
+        return temp.value;
     }
 
     // ============================

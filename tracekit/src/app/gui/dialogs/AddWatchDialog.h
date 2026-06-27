@@ -11,6 +11,7 @@
 #include <QFormLayout>
 #include <QVector>
 #include "viewmodels/WatchViewModel.h"
+#include "viewmodels/PointerChainViewModel.h"
 
 namespace tracekit::gui {
 
@@ -38,7 +39,7 @@ namespace tracekit::gui {
         void buildPointerArea(QVBoxLayout* main);
         void buildButtons(QVBoxLayout* main);
 
-        // --- FormArea 子函数（拆分后的结构） ---
+        // --- FormArea 子函数 ---
         void buildAddressRow(QFormLayout* form);
         void buildDescriptionRow(QFormLayout* form);
         void buildValueRow(QFormLayout* form);
@@ -49,7 +50,16 @@ namespace tracekit::gui {
 
         // --- Pointer chain ---
         void addChainRow(int offset);
-        // --- 实时解析指针链 + 实时显示最终值 ---
+        void refreshGridPositions();
+
+        // --- View: collect UI data → ViewModel ---
+        std::vector<uintptr_t> collectOffsets() const;
+
+        // --- View: render ViewModel results → UI ---
+        void renderStepsToUI(const std::vector<PointerStep>& steps);
+        static QString hex(uintptr_t v);
+
+        // --- View: coordinate ViewModel calls + render ---
         void updatePointerPreview();
         void updateValuePreview();
 

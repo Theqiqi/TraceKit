@@ -19,7 +19,7 @@ add_executable(TraceKit
     pages/WatchPage.cpp
     dialogs/AddWatchDialog.cpp
     dialogs/EditWatchTypeDialog.cpp
- "widgets/CheckBoxDelegate.h")
+ "widgets/CheckBoxDelegate.h" "viewmodels/PointerChainViewModel.cpp")
 
 target_include_directories(TraceKit PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

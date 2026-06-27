@@ -111,8 +111,7 @@ namespace tracekit::gui {
                     t.contains("8 Bytes");
 
                 bool isFloat =
-                    t.contains("Float") ||
-                    t.contains("Double");
+                    t.contains("Float") || t.contains("Double");
 
                 bool isAob =
                     t.contains("Array of Byte", Qt::CaseInsensitive);
@@ -231,10 +230,22 @@ namespace tracekit::gui {
         main->addSpacing(8);
         main->addLayout(row);
     }
+    void AddWatchDialog::refreshGridPositions()
+    {
+        // CE 倒序显示：chainRows[N-1]（最后 offset/顶层）在最上面，chainRows[0] 在下面
+        for (int i = 0; i < chainRows.size(); ++i) {
+            auto& r = chainRows[i];
+            int gridRow = chainRows.size() - i;  // 倒序：i=0 → gridRow=N, i=N-1 → gridRow=1
+            chainGrid->addWidget(r.decBtn, gridRow, 0);
+            chainGrid->addWidget(r.offsetEdit, gridRow, 1);
+            chainGrid->addWidget(r.incBtn, gridRow, 2);
+            chainGrid->addWidget(r.exprLabel, gridRow, 3);
+        }
+    }
+
     void AddWatchDialog::addChainRow(int offset)
     {
         ChainRowUI row;
-        int gridRow = chainRows.size();
 
         row.decBtn = new QPushButton("-");
         row.offsetEdit = new QLineEdit(
@@ -248,25 +259,29 @@ namespace tracekit::gui {
         row.decBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         row.incBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
-        chainGrid->addWidget(row.decBtn, gridRow, 0);
-        chainGrid->addWidget(row.offsetEdit, gridRow, 1);
-        chainGrid->addWidget(row.incBtn, gridRow, 2);
-        chainGrid->addWidget(row.exprLabel, gridRow, 3);
-
-        // 下面是你原来的连接逻辑，保持不变（如果你已经按类型步长改过，就用新的）
-        connect(row.decBtn, &QPushButton::clicked, this, [edit = row.offsetEdit] {
-            bool ok = false;
-            int val = edit->text().toInt(&ok, 16);
-            if (ok) edit->setText(QString("0x%1").arg(val - 4, 0, 16));
-            });
-
-        connect(row.incBtn, &QPushButton::clicked, this, [edit = row.offsetEdit] {
-            bool ok = false;
-            int val = edit->text().toInt(&ok, 16);
-            if (ok) edit->setText(QString("0x%1").arg(val + 4, 0, 16));
-            });
-
+        // 先 push 到 vector，再刷新所有 grid 位置（倒序）
         chainRows.push_back(row);
+        refreshGridPositions();
+
+        // +/- 按钮：改 offset 后手动 emit textChanged，避免 setText 不触发信号
+        connect(row.decBtn, &QPushButton::clicked, this, [this, edit = row.offsetEdit] {
+            bool ok = false;
+            int val = edit->text().toInt(&ok, 16);
+            if (!ok) val = 0;
+            val -= 4;
+            edit->setText(QString("0x%1").arg(val, 0, 16));
+            emit edit->textChanged(edit->text());
+            });
+
+        connect(row.incBtn, &QPushButton::clicked, this, [this, edit = row.offsetEdit] {
+            bool ok = false;
+            int val = edit->text().toInt(&ok, 16);
+            if (!ok) val = 0;
+            val += 4;
+            edit->setText(QString("0x%1").arg(val, 0, 16));
+            emit edit->textChanged(edit->text());
+            });
+
         connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
         connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
 
@@ -290,20 +305,26 @@ namespace tracekit::gui {
         addOffsetBtn->setHidden(!checked);
         removeOffsetBtn->setHidden(!checked);
 
-        // 核心修复：勾选指针时禁用 addrEdit，取消勾选时恢复
+        // ⭐ 指针模式：addrEdit 完全只读显示（CE 风格）
+        if (checked) {
+            addrEdit->setReadOnly(true);
+            addrEdit->setFocusPolicy(Qt::NoFocus);
+            addrEdit->setCursor(Qt::ArrowCursor);
+            addrEdit->setStyleSheet("selection-background-color: transparent;");
+        } else {
+            addrEdit->setReadOnly(false);
+            addrEdit->setFocusPolicy(Qt::StrongFocus);
+            addrEdit->setCursor(Qt::IBeamCursor);
+            addrEdit->setStyleSheet("");
+        }
         addrEdit->setDisabled(checked);
 
         if (checked) {
-            // ⚠️ 不同步 addrEdit → baseAddrEdit：addrEdit 在 pointer 模式下是最终地址，不是基址
-
             // ⭐ 如果没有偏移行，自动加一行（留空，等待用户输入）
             if (chainRows.isEmpty())
-                addChainRow(-1);
+                addChainRow(0);
         }
         else {
-            // 取消勾选指针时：恢复 addrEdit 的可编辑性
-            addrEdit->setReadOnly(false);
-
             // 将 baseAddrEdit 的值同步回 addrEdit
             if (!baseAddrEdit->text().isEmpty())
                 addrEdit->setText(baseAddrEdit->text());
@@ -343,6 +364,7 @@ namespace tracekit::gui {
         delete row.exprLabel;
 
         chainRows.removeLast();
+        refreshGridPositions();
         updatePointerPreview();
 
     }
@@ -389,7 +411,7 @@ namespace tracekit::gui {
 
             for (const auto& row : chainRows) {
                 bool ok = false;
-                uintptr_t off = row.offsetEdit->text().toULongLong(&ok, 16);
+                uintptr_t off = WatchViewModel::parseHexAddr(row.offsetEdit->text(), &ok);
                 if (ok)
                     info.chain.push_back(off);
             }
@@ -475,119 +497,153 @@ namespace tracekit::gui {
         updateValuePreview();
     }
 
-    // --- Helper: parse hex address string, stripping optional "0x" prefix ---
-    static uintptr_t parseHexAddr(const QString& s, bool* ok)
+    // ============================================================
+    // View: collect UI offsets → pure data extraction
+    // ============================================================
+
+    std::vector<uintptr_t> AddWatchDialog::collectOffsets() const
     {
-        QString trimmed = s.trimmed();
-        if (trimmed.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive))
-            trimmed = trimmed.mid(2);
-        return trimmed.toULongLong(ok, 16);
+        std::vector<uintptr_t> offsets;
+        for (const auto& row : chainRows) {
+            bool ok = false;
+            uintptr_t off = WatchViewModel::parseHexAddr(row.offsetEdit->text(), &ok);
+            if (ok) offsets.push_back(off);
+        }
+        return offsets;
     }
+
+    // ============================================================
+    // View: static hex formatting helper
+    // ============================================================
+
+    QString AddWatchDialog::hex(uintptr_t v)
+    {
+        return QStringLiteral("0x") + QString::number(v, 16).toUpper();
+    }
+
+    // ============================================================
+    // View: coordinate ViewModel calls + render results
+    // ============================================================
 
     void AddWatchDialog::updatePointerPreview()
     {
         if (!pointerCheck || !pointerCheck->isChecked())
             return;
+        if (!m_vm)
+            return;
 
+        // 解析基址
         bool okBase = false;
-        uintptr_t base = parseHexAddr(baseAddrEdit->text(), &okBase);
-
-        // Module base display (from ViewModel, not direct session access)
-        QString modBaseStr = QStringLiteral("????????");
-        if (m_vm) {
-            uintptr_t modBase = m_vm->getModuleBase();
-            if (modBase != 0)
-                modBaseStr = QString::number(modBase, 16).toUpper();
+        uintptr_t base = WatchViewModel::parseHexAddr(baseAddrEdit->text(), &okBase);
+        if (!okBase) {
+            baseExprLabel->setText("-> ????????");
+            addrEdit->setText("????????");
+            valueEdit->setText("????????");
+            return;
         }
 
-        QString baseStr = okBase
-            ? QString::number(base, 16).toUpper()
-            : QStringLiteral("????????");
+        // ⭐ 单独读取 base 解引用值，作为基址行显示的内容
+        bool baseOk = false;
+        uintptr_t baseDeref = m_vm->readPointerValue(base, &baseOk);
+        if (!baseOk) {
+            baseExprLabel->setText("-> ????????");
+            addrEdit->setText("????????");
+            valueEdit->setText("????????");
+            return;
+        }
+        baseExprLabel->setText("-> " + hex(baseDeref));  // 正确的第一级地址
 
-        baseExprLabel->setText(modBaseStr + QStringLiteral(" | ->") + baseStr);
+        // 收集偏移并计算步骤链（结果已反转，steps[0] 为最顶层偏移）
+        auto offsets = collectOffsets();
+        PointerChainViewModel chainVM;
+        auto steps = chainVM.compute(base, offsets, m_vm);
 
-        // Address calculator mode: each row = previous + offset (no memory read)
-        uintptr_t current = base;
-        bool chainBroken = !okBase;
-
-        for (int i = 0; i < chainRows.size(); ++i)
-        {
-            auto& row = chainRows[i];
-
-            bool okOff = false;
-            uintptr_t off = parseHexAddr(row.offsetEdit->text(), &okOff);
-
-            if (chainBroken) {
-                row.exprLabel->setText(QStringLiteral("???????? + ???????? = ????????"));
-                continue;
-            }
-
-            if (!okOff) {
-                row.exprLabel->setText(
-                    QString::number(current, 16).toUpper() +
-                    QStringLiteral(" + ? = ????????"));
-                chainBroken = true;
-                continue;
-            }
-
-            uintptr_t result = current + off;
-
-            row.exprLabel->setText(
-                QString::number(current, 16).toUpper() +
-                QStringLiteral(" + ") +
-                QString::number(off, 16).toUpper() +
-                QStringLiteral(" = ") +
-                QString::number(result, 16).toUpper()
-            );
-
-            current = result;
+        if (!steps.empty() && steps[0].ok) {
+            // 最终地址和最终值仍然从 steps[0] 取（步骤已反转）
+            addrEdit->setText(hex(steps[0].physical));
+            valueEdit->setText(hex(steps[0].deref));
+        }
+        else {
+            addrEdit->setText("????????");
+            valueEdit->setText("????????");
         }
 
-        // Final address display on addrEdit
-        addrEdit->setText(
-            chainBroken && !okBase
-            ? QStringLiteral("????????")
-            : QString::number(current, 16).toUpper()
-        );
+        // 渲染各偏移行的表达式
+        renderStepsToUI(steps);
     }
+
+    // ============================================================
+    // View: pure rendering — no calculation, no memory read
+    // ============================================================
+    void AddWatchDialog::renderStepsToUI(const std::vector<PointerStep>& steps)
+    {
+        int rowCount = chainRows.size();
+        int stepCount = static_cast<int>(steps.size());
+
+        for (int ui = 0; ui < rowCount; ++ui)
+        {
+            int rowIndex = rowCount - 1 - ui;
+            auto& row = chainRows[rowIndex];
+
+            bool hasStep = (ui < stepCount);
+            const PointerStep& s = hasStep ? steps[ui] : PointerStep{};
+
+            // 如果 input 为 0 且 ok 为 false，说明输入因前序失败而无效
+            QString in, phy;
+            if (hasStep) {
+                bool inputValid = !(s.input == 0 && !s.ok);
+                in = inputValid ? hex(s.input) : "????????";
+                phy = inputValid ? hex(s.physical) : "????????";
+            } else {
+                in = "????????";
+                phy = "????????";
+            }
+
+            QString off = row.offsetEdit->text().trimmed().isEmpty()
+                ? "?" : hex(s.offset);
+
+            if (ui == 0) {
+                // 顶层（最后一级偏移）：input + offset = physical
+                row.exprLabel->setText(
+                    QString("%1 + %2 = %3").arg(in).arg(off).arg(phy));
+            }
+            else {
+                // 下层（非最终偏移）：-> [input + offset] -> deref
+                QString drf = (hasStep && s.ok) ? hex(s.deref) : "????????";
+                row.exprLabel->setText(
+                    QString("->[%1 + %2] -> %3").arg(in).arg(off).arg(drf));
+            }
+        }
+    }
+
+    // ============================================================
+    // View: delegate value computation to ViewModel
+    // ============================================================
 
     void AddWatchDialog::updateValuePreview()
     {
         if (!m_vm) {
-            valueEdit->setText(QStringLiteral("??"));
+            valueEdit->setText("??");
             return;
         }
 
-        WatchModel temp;
+        // ⭐ Pointer 模式下，value 由 updatePointerPreview() 负责
+        if (pointerCheck->isChecked())
+            return;
 
-        // 非 pointer 模式
-        if (!pointerCheck->isChecked()) {
-            temp.baseAddr = parseHexAddr(addrEdit->text(), nullptr);
-        }
-        else {
-            temp.baseAddr = parseHexAddr(baseAddrEdit->text(), nullptr);
+        // Delegate to ViewModel — pure computation, no memory read in View
+        uintptr_t baseAddr = WatchViewModel::parseHexAddr(addrEdit->text(), nullptr);
 
-            temp.chain.clear();
-            for (const auto& row : chainRows) {
-                bool ok = false;
-                uintptr_t off = parseHexAddr(row.offsetEdit->text(), &ok);
-                if (ok) temp.chain.push_back(off);
-            }
-        }
-
-        temp.type = typeCombo->currentText();
-        temp.hex = hexCheck->isChecked();
-        temp.isSigned = signedCheck->isChecked();
-        temp.length = arrayLengthEdit->text().toInt();
-        temp.encoding = stringEncodingCombo->currentText();
-
-        // Delegate all business logic to ViewModel
-        m_vm->evaluateItem(temp);
-
-        valueEdit->setText(temp.value);
+        valueEdit->setText(
+            m_vm->computeValue(
+                baseAddr,
+                typeCombo->currentText(),
+                hexCheck->isChecked(),
+                signedCheck->isChecked(),
+                arrayLengthEdit->text().toInt(),
+                stringEncodingCombo->currentText()
+            )
+        );
     }
-
-
-
 
 } // namespace tracekit::gui
