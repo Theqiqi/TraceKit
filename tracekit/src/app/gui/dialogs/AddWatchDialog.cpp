@@ -1,4 +1,5 @@
 #include "AddWatchDialog.h"
+#include <QTimer>
 
 namespace tracekit::gui {
 
@@ -211,7 +212,8 @@ namespace tracekit::gui {
 
         layout->addLayout(btnRow);
 
-        pointerArea->setVisible(false);
+        pointerArea->setVisible(true);
+        pointerArea->setFixedHeight(0);   // 初始折叠，等 pointerCheck 勾选时展开
         main->addWidget(pointerArea);
     }
     void AddWatchDialog::buildButtons(QVBoxLayout* main)
@@ -290,7 +292,7 @@ namespace tracekit::gui {
 
     void AddWatchDialog::onPointerToggled(bool checked)
     {
-        // 只隐藏内容，不隐藏 pointerArea 本身
+        // 始终保持 pointerArea 可见，通过高度控制来收缩/展开
         pointerArea->setVisible(true);
 
         for (auto& row : chainRows) {
@@ -311,6 +313,14 @@ namespace tracekit::gui {
         addrEdit->setStyleSheet("");
         addrEdit->setReadOnly(checked);
 
+        // ✅ 高度控制：勾选时恢复自动高度，取消时强制高度为 0
+        if (checked) {
+            pointerArea->setMinimumHeight(0);
+            pointerArea->setMaximumHeight(QWIDGETSIZE_MAX);
+        } else {
+            pointerArea->setFixedHeight(0);
+        }
+
         if (checked) {
             // ⭐ 如果没有偏移行，自动加一行（留空，等待用户输入）
             if (chainRows.isEmpty())
@@ -321,6 +331,11 @@ namespace tracekit::gui {
             if (!baseAddrEdit->text().isEmpty())
                 addrEdit->setText(baseAddrEdit->text());
         }
+
+        // 通知对话框重新计算布局
+        QTimer::singleShot(0, this, [this]() {
+            adjustSize();
+        });
 
         updatePointerPreview();
         updateValuePreview();
