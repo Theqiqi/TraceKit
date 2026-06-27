@@ -286,8 +286,6 @@ namespace tracekit::gui {
 
         connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updatePointerPreview);
         connect(row.offsetEdit, &QLineEdit::textChanged, this, &AddWatchDialog::updateValuePreview);
-
-
     }
 
     void AddWatchDialog::onPointerToggled(bool checked)
@@ -332,10 +330,9 @@ namespace tracekit::gui {
                 addrEdit->setText(baseAddrEdit->text());
         }
 
-        // 通知对话框重新计算布局
-        QTimer::singleShot(0, this, [this]() {
-            adjustSize();
-        });
+        // 立即调整对话框大小
+        adjustSize();
+        update();
 
         updatePointerPreview();
         updateValuePreview();
@@ -351,20 +348,21 @@ namespace tracekit::gui {
 
     void AddWatchDialog::onRemoveOffset()
     {
-        if (chainRows.isEmpty())
+        // 如果只剩最后一行，取消指针模式（退出指针链编辑）
+        if (chainRows.size() <= 1) {
+            pointerCheck->setChecked(false);   // 触发 onPointerToggled(false) 清理
             return;
+        }
 
-        // 删除最后一行
+        // 正常删除最顶层的一行
         int last = chainRows.size() - 1;
         auto& row = chainRows[last];
 
-        // 从 grid 中移除控件
         chainGrid->removeWidget(row.decBtn);
         chainGrid->removeWidget(row.offsetEdit);
         chainGrid->removeWidget(row.incBtn);
         chainGrid->removeWidget(row.exprLabel);
 
-        // 删除控件
         delete row.decBtn;
         delete row.offsetEdit;
         delete row.incBtn;
@@ -374,6 +372,11 @@ namespace tracekit::gui {
         refreshGridPositions();
         updatePointerPreview();
 
+        // ✅ 强制 pointerArea 重新计算内部布局
+        pointerArea->adjustSize();
+        // ✅ 立即调整整个对话框大小
+        adjustSize();
+        update();
     }
 
     WatchInfo AddWatchDialog::result() const
