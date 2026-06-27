@@ -144,6 +144,11 @@ namespace tracekit::gui {
                 else {
                     hexCheck->setEnabled(true);
                 }
+
+                // ✅ 强制刷新布局并调整对话框大小，防止控件重叠
+                pointerArea->adjustSize();
+                adjustSize();
+                update();
             });
         connect(typeCombo, &QComboBox::currentTextChanged,
             this, &AddWatchDialog::updatePointerPreview);
@@ -651,9 +656,11 @@ namespace tracekit::gui {
             return;
         }
 
-        // ⭐ Pointer 模式下，value 由 updatePointerPreview() 负责
-        if (pointerCheck->isChecked())
+        // ✅ 指针模式下，值显示由 updatePointerPreview 全权负责
+        if (pointerCheck->isChecked()) {
+            updatePointerPreview();
             return;
+        }
 
         // Delegate to ViewModel — pure computation, no memory read in View
         uintptr_t baseAddr = WatchViewModel::parseHexAddr(addrEdit->text(), nullptr);
