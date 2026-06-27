@@ -305,19 +305,11 @@ namespace tracekit::gui {
         addOffsetBtn->setHidden(!checked);
         removeOffsetBtn->setHidden(!checked);
 
-        // ⭐ 指针模式：addrEdit 完全只读显示（CE 风格）
-        if (checked) {
-            addrEdit->setReadOnly(true);
-            addrEdit->setFocusPolicy(Qt::NoFocus);
-            addrEdit->setCursor(Qt::ArrowCursor);
-            addrEdit->setStyleSheet("selection-background-color: transparent;");
-        } else {
-            addrEdit->setReadOnly(false);
-            addrEdit->setFocusPolicy(Qt::StrongFocus);
-            addrEdit->setCursor(Qt::IBeamCursor);
-            addrEdit->setStyleSheet("");
-        }
-        addrEdit->setDisabled(checked);
+        // ⭐ 指针模式：addrEdit 只读但允许选中和复制
+        addrEdit->setFocusPolicy(Qt::StrongFocus);
+        addrEdit->setCursor(Qt::IBeamCursor);
+        addrEdit->setStyleSheet("");
+        addrEdit->setReadOnly(checked);
 
         if (checked) {
             // ⭐ 如果没有偏移行，自动加一行（留空，等待用户输入）
@@ -454,6 +446,9 @@ namespace tracekit::gui {
 
             addrEdit->setText(QStringLiteral("0x") + QString::number(m.resolvedAddr, 16).toUpper());
             addrEdit->setReadOnly(true);
+            addrEdit->setFocusPolicy(Qt::StrongFocus);
+            addrEdit->setCursor(Qt::IBeamCursor);
+            addrEdit->setStyleSheet("");
 
             baseAddrEdit->setText(m.baseAddress);
 
