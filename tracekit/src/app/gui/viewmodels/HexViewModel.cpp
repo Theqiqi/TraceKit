@@ -20,6 +20,12 @@ namespace tracekit::gui {
         refresh();
     }
 
+    void HexViewModel::setVisibleLines(int lines)
+    {
+        m_count = static_cast<size_t>(lines) * 16;
+        refresh();
+    }
+
     void HexViewModel::refresh()
     {
         if (!m_session) return;

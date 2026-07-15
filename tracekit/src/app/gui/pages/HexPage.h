@@ -16,6 +16,9 @@ namespace tracekit::gui {
         void jumpToAddress(uintptr_t addr);
         HexViewModel* getViewModel() const { return viewModel; };
 
+    protected:
+        void resizeEvent(QResizeEvent* event) override;
+
     private slots:
         void render();
 

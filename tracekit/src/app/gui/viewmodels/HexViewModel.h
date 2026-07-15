@@ -13,6 +13,7 @@ namespace tracekit::gui {
 
         void setSession(tracekit::Session* session);
         void setAddress(uintptr_t addr);
+        void setVisibleLines(int lines);
         void refresh();
 
         struct Row {
