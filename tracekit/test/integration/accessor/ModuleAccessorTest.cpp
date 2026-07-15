@@ -11,12 +11,30 @@ namespace {
 }
 
 // ------------------------------------------------------------
-// 1) 测试 ListModules
+// 1) 测试 IsLoaded
+// ------------------------------------------------------------
+TEST(ModuleAccessorTest, IsLoaded)
+{
+    DWORD pid = Win32Runtime::FindPidByName(kTargetProcessName);
+    ASSERT_NE(pid, 0u) << kTargetProcessName << L" 未运行，请先启动 test target";
+
+    Win32Session session(pid);
+    auto& mod = session.Ctx().Module();
+
+    ModuleInfo main = mod.GetMainModule();
+    ASSERT_FALSE(main.name.empty());
+
+    EXPECT_TRUE(mod.IsLoaded(main.name));
+    EXPECT_FALSE(mod.IsLoaded(L"definitely_not_loaded_xyz.dll"));
+}
+
+// ------------------------------------------------------------
+// 2) 测试 ListModules
 // ------------------------------------------------------------
 TEST(ModuleAccessorTest, ListModules)
 {
     DWORD pid = Win32Runtime::FindPidByName(kTargetProcessName);
-    ASSERT_NE(pid, 0u) << kTargetProcessName << " 未运行，请先启动 test target";
+    ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
     auto& mod = session.Ctx().Module();
@@ -38,7 +56,7 @@ TEST(ModuleAccessorTest, ListModules)
 }
 
 // ------------------------------------------------------------
-// 2) 测试 GetModuleBase
+// 3) 测试 GetModuleBase
 // ------------------------------------------------------------
 TEST(ModuleAccessorTest, GetModuleBase)
 {
@@ -53,7 +71,7 @@ TEST(ModuleAccessorTest, GetModuleBase)
 }
 
 // ------------------------------------------------------------
-// 3) 测试 GetModuleInfo
+// 4) 测试 GetModuleInfo
 // ------------------------------------------------------------
 TEST(ModuleAccessorTest, GetModuleInfo)
 {
@@ -73,4 +91,28 @@ TEST(ModuleAccessorTest, GetModuleInfo)
     EXPECT_GT(info.size, 0u);
     EXPECT_FALSE(info.name.empty());
     EXPECT_FALSE(info.path.empty());
+}
+
+// ------------------------------------------------------------
+// 5) 测试 ResolveAddress
+// ------------------------------------------------------------
+TEST(ModuleAccessorTest, ResolveAddress)
+{
+    DWORD pid = Win32Runtime::FindPidByName(kTargetProcessName);
+    ASSERT_NE(pid, 0u);
+
+    Win32Session session(pid);
+    auto& mod = session.Ctx().Module();
+
+    ModuleInfo main = mod.GetMainModule();
+    ASSERT_NE(main.base, 0u);
+
+    uintptr_t probe = main.base + 0x100;
+
+    ModuleInfo owner{};
+    uintptr_t rva = 0;
+
+    ASSERT_TRUE(mod.ResolveAddress(probe, owner, rva));
+    EXPECT_EQ(owner.base, main.base);
+    EXPECT_EQ(rva, 0x100);
 }

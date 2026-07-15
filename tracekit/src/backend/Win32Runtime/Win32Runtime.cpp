@@ -1,8 +1,10 @@
 #include "Win32Runtime.h"
-#include <Psapi.h>   // GetProcessMemoryInfo
-
+#include <Psapi.h>     // GetProcessMemoryInfo
+#include <shellapi.h>  // ExtractIconExW, SHGetFileInfoW
+#include <winver.h>    // GetFileVersionInfoW, VerQueryValueW
 
 #pragma comment(lib, "Psapi.lib")
+#pragma comment(lib, "Version.lib")
 
 namespace tracekit {
 
@@ -139,6 +141,39 @@ namespace tracekit {
         ) != FALSE;
     }
 
+    // ------------------------------------------------------------
+    // 图标提取（平台相关，可在后台线程调用）
+    // 返回原始 32-bit BGRA 像素数据，由 GUI 层负责转换为 QPixmap
+    // ------------------------------------------------------------
+    bool Win32Runtime::GetFileIconHandle(const std::wstring& exePath, HICON& outIcon)
+    {
+        outIcon = nullptr;
+
+        // 先尝试从 exePath 提取图标
+        HICON hIcon = nullptr;
+        UINT count = ExtractIconExW(exePath.c_str(), 0, &hIcon, nullptr, 1);
+
+        if (count == 0 || hIcon == nullptr) {
+            // 回退：使用 .exe 的系统默认图标
+            SHFILEINFOW sfi{};
+            if (SHGetFileInfoW(L".exe",
+                FILE_ATTRIBUTE_NORMAL,
+                &sfi,
+                sizeof(sfi),
+                SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES))
+            {
+                hIcon = sfi.hIcon;
+            }
+        }
+
+        if (!hIcon)
+            return false;
+
+        outIcon = hIcon;
+        return true;
+    }
+
+
     // -------------------- process --------------------
 
     std::vector<PROCESSENTRY32W> Win32Runtime::EnumProcessesRaw() const {
@@ -247,6 +282,36 @@ namespace tracekit {
             }
         }
         return false;
+    }
+
+    bool Win32Runtime::GetModuleVersion(const std::wstring& path, std::wstring& outVersion) const
+    {
+        DWORD handle = 0;
+        DWORD size = GetFileVersionInfoSizeW(path.c_str(), &handle);
+        if (size == 0)
+            return false;
+
+        std::vector<char> buffer(size);
+        if (!GetFileVersionInfoW(path.c_str(), 0, size, buffer.data()))
+            return false;
+
+        VS_FIXEDFILEINFO* info = nullptr;
+        UINT len = 0;
+        if (!VerQueryValueW(buffer.data(), L"\\", (LPVOID*)&info, &len))
+            return false;
+
+        if (!info)
+            return false;
+
+        wchar_t buf[64];
+        swprintf_s(buf, L"%u.%u.%u.%u",
+            HIWORD(info->dwFileVersionMS),
+            LOWORD(info->dwFileVersionMS),
+            HIWORD(info->dwFileVersionLS),
+            LOWORD(info->dwFileVersionLS));
+
+        outVersion = buf;
+        return true;
     }
 
     // ------------------------------------------------------------

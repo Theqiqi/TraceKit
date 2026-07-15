@@ -26,8 +26,8 @@ namespace tracekit {
 
         Win32Session session(pid);
 
-        // 查主模块基址
-        auto& modules = session.Module();
+        // ✔ 修复：使用 Ctx().Module()
+        auto& modules = session.Ctx().Module();
         ModuleInfo main = modules.GetMainModule();
         if (!main.base) {
             std::cout << "无法找到模块基址\n";

@@ -4,9 +4,8 @@
 
 #include "component/ProcessInfo.h"
 
-
 namespace tracekit {
-   
+
     template<class Runtime>
     class ProcessAccessor {
     public:
@@ -15,7 +14,7 @@ namespace tracekit {
         {
         }
 
-        // 根据进程名查 PID（Win32Runtime::FindPidByName 是静态函数//
+        // 根据进程名查 PID（Runtime::FindPidByName 是静态函数）
         std::uint32_t FindPidByName(const std::wstring& name) {
             return Runtime::FindPidByName(name);
         }
@@ -43,24 +42,15 @@ namespace tracekit {
 
             // 内存
             size_t mem = 0;
-            if (runtime_.GetProcessMemory(out.pid, mem))
-                out.memory = mem;
-            else
-                out.memory = 0;
+            out.memory = runtime_.GetProcessMemory(out.pid, mem) ? mem : 0;
 
             // CPU
             double cpu = 0.0;
-            if (runtime_.GetProcessCpu(out.pid, cpu))
-                out.cpu = cpu;
-            else
-                out.cpu = 0.0;
+            out.cpu = runtime_.GetProcessCpu(out.pid, cpu) ? cpu : 0.0;
 
             // 优先级
             uint32_t pri = 0;
-            if (runtime_.GetProcessPriority(out.pid, pri))
-                out.priority = pri;
-            else
-                out.priority = 0;
+            out.priority = runtime_.GetProcessPriority(out.pid, pri) ? pri : 0;
 
             // 路径
             std::wstring path;
@@ -68,6 +58,9 @@ namespace tracekit {
                 out.path = std::move(path);
             else
                 out.path.clear();
+
+            // 图标不在 Accessor 层处理
+            // out.iconData / iconWidth / iconHeight 由上层 System / ViewModel 决定是否填充
 
             return true;
         }

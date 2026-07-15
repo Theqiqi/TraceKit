@@ -42,10 +42,12 @@ namespace tracekit {
         bool GetProcessCpu(DWORD pid, double& out) const;
         bool GetProcessPriority(DWORD pid, uint32_t& out) const;
         bool GetProcessPath(DWORD pid, std::wstring& out) const;
+        bool GetFileIconHandle(const std::wstring& exePath, HICON& outIcon);
 
         // module
         std::vector<ModuleInfo> ListModules() const;
         bool GetModuleInfo(const std::wstring& moduleName, ModuleInfo& out) const;
+        bool GetModuleVersion(const std::wstring& path, std::wstring& outVersion) const;
         uintptr_t GetModuleBase(const std::wstring& moduleName) const;
 
     private:

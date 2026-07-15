@@ -4,7 +4,6 @@
 #include <iomanip>
 
 #include "session/SessionTypes.h"
-#include "system/ModuleSystem.h"
 #include "component/ProcessInfo.h"
 #include "component/ModuleInfo.h"
 
@@ -24,7 +23,7 @@ TEST(MemoryAccessorTest, ReadU32)
     ASSERT_NE(pid, 0u) << kTargetName << L" 未运行，请先启动 test target";
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
@@ -53,7 +52,7 @@ TEST(MemoryAccessorTest, ReadBytes256)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
@@ -84,7 +83,7 @@ TEST(MemoryAccessorTest, WriteAndVerifyU32)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
@@ -117,7 +116,7 @@ TEST(MemoryAccessorTest, ReadFloat)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
@@ -143,7 +142,7 @@ TEST(MemoryAccessorTest, ReadDouble)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
@@ -169,7 +168,7 @@ TEST(MemoryAccessorTest, ReadInt64)
     ASSERT_NE(pid, 0u);
 
     Win32Session session(pid);
-    auto& modules = session.Module();
+    auto& modules = session.Ctx().Module();   // ✔ 修复
 
     ModuleInfo main = modules.GetMainModule();
     uintptr_t addr = main.base + kTargetOffset;
